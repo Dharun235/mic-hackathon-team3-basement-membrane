@@ -48,4 +48,6 @@ Approach:
 - Then add tests/test_continuity.py that uses make_membrane with gaps of 100, 300 and 600 nm and checks that find_gaps finds exactly 3 gap, seach within 30 nm of the true length
 
 
+uv run pytest -v
+
 

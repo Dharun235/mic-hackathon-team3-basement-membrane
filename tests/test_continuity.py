@@ -1,7 +1,12 @@
 """Test gap detection against synthetic membranes with known gaps."""
 
 from bm.continuity import find_gaps
-from bm.synthetic import make_membrane, make_parallel_membranes
+from bm.synthetic import (
+    make_bulge_membrane,
+    make_membrane,
+    make_parallel_membranes,
+    make_y_membrane,
+)
 
 PIXEL_SIZE_NM = 10.0
 TRUE_GAPS_NM = [100.0, 300.0, 600.0]
@@ -54,3 +59,35 @@ def test_parallel_membranes_no_cross_pairing():
         assert abs(det - exp) <= TOLERANCE_NM, (
             f"Gap {det:.1f} nm not within {TOLERANCE_NM} nm of {exp:.1f} nm"
         )
+
+
+def test_bulge_no_false_gaps():
+    mask = make_bulge_membrane(pixel_size_nm=PIXEL_SIZE_NM, seed=0)
+    gaps = find_gaps(mask, pixel_size_nm=PIXEL_SIZE_NM)
+    assert len(gaps) == 0, (
+        f"Expected 0 gaps in bulge membrane, found {len(gaps)}: "
+        f"{[g['length_nm'] for g in gaps]}"
+    )
+
+
+def test_y_membrane_no_false_gaps():
+    mask, _ = make_y_membrane(gap_nm=None, pixel_size_nm=PIXEL_SIZE_NM, seed=0)
+    gaps = find_gaps(mask, pixel_size_nm=PIXEL_SIZE_NM)
+    assert len(gaps) == 0, (
+        f"Expected 0 gaps in Y membrane, found {len(gaps)}: "
+        f"{[g['length_nm'] for g in gaps]}"
+    )
+
+
+def test_y_membrane_with_gap():
+    true_gap = 300.0
+    mask, _ = make_y_membrane(gap_nm=true_gap, pixel_size_nm=PIXEL_SIZE_NM, seed=0)
+    gaps = find_gaps(mask, pixel_size_nm=PIXEL_SIZE_NM)
+    assert len(gaps) == 1, (
+        f"Expected 1 gap in Y membrane, found {len(gaps)}: "
+        f"{[g['length_nm'] for g in gaps]}"
+    )
+    assert abs(gaps[0]["length_nm"] - true_gap) <= TOLERANCE_NM, (
+        f"Gap {gaps[0]['length_nm']:.1f} nm not within {TOLERANCE_NM} nm "
+        f"of {true_gap} nm"
+    )

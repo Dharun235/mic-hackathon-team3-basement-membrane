@@ -11,6 +11,21 @@ from skimage.morphology import skeletonize
 _COS_45 = np.cos(np.pi / 4)
 
 
+def _fill_small_holes(
+    mask_bool: NDArray[np.bool_], max_hole_area_px: int,
+) -> NDArray[np.bool_]:
+    """Fill enclosed holes smaller than *max_hole_area_px* pixels."""
+    filled = ndimage.binary_fill_holes(mask_bool)
+    holes = filled & ~mask_bool
+    if not holes.any():
+        return filled
+    hole_labels, n_holes = ndimage.label(holes)
+    for i in range(1, n_holes + 1):
+        if np.sum(hole_labels == i) > max_hole_area_px:
+            filled[hole_labels == i] = False
+    return filled
+
+
 def _heading_at_endpoint(
     skel_component: NDArray[np.bool_], endpoint: NDArray, n_walk: int = 10,
 ) -> NDArray[np.float64] | None:
@@ -76,6 +91,57 @@ def _trace_gap_length(
     ))
 
 
+def _remove_spurs(
+    skel: NDArray[np.bool_], max_spur_length_px: float,
+) -> NDArray[np.bool_]:
+    """Remove side-branches shorter than *max_spur_length_px* from *skel*."""
+    skel = skel.copy()
+    h, w = skel.shape
+    changed = True
+    while changed:
+        changed = False
+        eps = _endpoints(skel)
+        for ep in eps:
+            r, c = int(ep[0]), int(ep[1])
+            if not skel[r, c]:
+                continue
+            path = [(r, c)]
+            visited = {(r, c)}
+            path_length_px = 0.0
+            is_spur = False
+
+            while True:
+                cr, cc = path[-1]
+                unvisited = []
+                for dr in [-1, 0, 1]:
+                    for dc in [-1, 0, 1]:
+                        if dr == 0 and dc == 0:
+                            continue
+                        nr, nc = cr + dr, cc + dc
+                        if 0 <= nr < h and 0 <= nc < w and skel[nr, nc] and (nr, nc) not in visited:
+                            unvisited.append((nr, nc))
+
+                if len(unvisited) == 0:
+                    break
+                elif len(unvisited) == 1:
+                    nr, nc = unvisited[0]
+                    path_length_px += np.sqrt((nr - cr) ** 2 + (nc - cc) ** 2)
+                    if path_length_px > max_spur_length_px:
+                        break
+                    visited.add((nr, nc))
+                    path.append((nr, nc))
+                else:
+                    is_spur = True
+                    break
+
+            if is_spur and path_length_px <= max_spur_length_px:
+                for pr, pc in path[:-1]:
+                    skel[pr, pc] = False
+                changed = True
+
+    return skel
+
+
 def find_gaps(
     mask: NDArray[np.uint8],
     pixel_size_nm: float,
@@ -97,7 +163,11 @@ def find_gaps(
     gaps : list of dict
         Each dict has ``length_nm``, ``mid_row``, ``mid_col`` (pixel coords).
     """
-    skel = skeletonize(mask > 0)
+    max_hole_area_px = int(0.05e6 / pixel_size_nm**2)
+    cleaned = _fill_small_holes(mask > 0, max_hole_area_px)
+
+    skel = skeletonize(cleaned)
+    skel = _remove_spurs(skel, 200.0 / pixel_size_nm)
 
     # Dilate skeleton by 1 px to merge staircase fragmentation artifacts,
     # then label the merged regions and map back to original skeleton pixels.
