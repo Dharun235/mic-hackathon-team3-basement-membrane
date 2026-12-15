@@ -50,4 +50,17 @@ Approach:
 
 uv run pytest -v
 
+Part 4 status
+
+Piece	                                                                Status
+
+Gap finder: finds gaps, measures length in nm	                        ✅ Done, tested on fake membranes (within ~10 nm)
+Direction check: no pairing across a cell	                            ✅ Done, tested
+Bulge and branch clean-up	                                            ✅ Done, tested (ready for Dharun's masks)
+Expert labels for 22 real gaps	                                        ✅ Done (labels/gap_labels.csv)
+Irregularity measures: waviness, mask width, bulges, branch points	    ✅ Done, tested, staircase bias fixed
+Run on all 9 real masks with figures	                                ✅ Done (outputs/real_gaps/)
+One command that runs all of Part 4 on any set of masks	                ❌ Not yet
+Real-break check from the image	                                        ⏸ Waiting for Dharun's masks, as we decided
+Gap density (gaps per µm) in a summary	                                ❌ Easy, goes in the wrap-up
 
