@@ -1,0 +1,23 @@
+# Dataset and generated artefacts: never commit
+/data/
+/outputs/
+*.nxs
+*.tif
+*.tiff
+*.pt
+*.pth
+*.ckpt
+*.onnx
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.ipynb_checkpoints/
+.pytest_cache/
+.ruff_cache/
+
+# Local
+.env
+.DS_Store
+.claude/settings.local.json
