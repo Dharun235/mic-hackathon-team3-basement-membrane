@@ -4,9 +4,11 @@ Proof of concept for the ML in Microscopy Hackathon 2026, Team 3: segment baseme
 
 ## Git workflow
 
-- Never commit or push to `main`. Branch from an up-to-date `main` and open a pull request.
-- Branch names: `feat/...`, `fix/...`, `exp/...` (experiments), `docs/...`.
-- Keep each PR to one topic. Commit messages are imperative and say why when it isn't obvious.
+- Use only two branches: `main` and `main2`. Don't create others.
+- Never commit or push to `main`. Commit to `main2`, then open a pull request from `main2` to `main`.
+- Run `git pull` on `main2` before working and before pushing, because the whole team shares it. Never force-push it.
+- Merge PRs with a merge commit, not squash, and never delete `main2`. Squashing makes the two branches diverge.
+- Keep commits small and on one topic. Commit messages are imperative and say why when it isn't obvious.
 - Never commit data, model weights, generated outputs or secrets. `data/` and `outputs/` are gitignored.
 - Clear notebook outputs before committing.
 

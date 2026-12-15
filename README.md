@@ -39,14 +39,16 @@ This downloads about 760 MB from [NOMAD](https://nomad.physik.hu-berlin.de/proje
 
 ## Contribute
 
-`main` is protected, so all changes go through a pull request:
+We use two branches. Work on `main2`, then open a pull request to bring it into `main`, which is protected:
 
 ```bash
-git switch main && git pull
-git switch -c feat/short-name
-git push -u origin feat/short-name
-gh pr create
+git switch main2 && git pull
+# edit and commit
+git push
+gh pr create --base main --head main2
 ```
+
+Merge with a merge commit, not squash, and keep `main2` afterwards.
 
 Code practices and dataset pitfalls are in [CLAUDE.md](CLAUDE.md).
 
