@@ -1,7 +1,7 @@
 """Test gap detection against synthetic membranes with known gaps."""
 
 from bm.continuity import find_gaps
-from bm.synthetic import make_membrane
+from bm.synthetic import make_membrane, make_parallel_membranes
 
 PIXEL_SIZE_NM = 10.0
 TRUE_GAPS_NM = [100.0, 300.0, 600.0]
@@ -31,3 +31,26 @@ def test_no_gaps_in_continuous_membrane():
     mask, _ = make_membrane([], pixel_size_nm=PIXEL_SIZE_NM, seed=42)
     gaps = find_gaps(mask, pixel_size_nm=PIXEL_SIZE_NM)
     assert len(gaps) == 0, f"Expected 0 gaps, found {len(gaps)}"
+
+
+def test_parallel_membranes_no_cross_pairing():
+    gaps_top = [200.0, 500.0]
+    gaps_bottom = [300.0]
+    all_true = sorted(gaps_top + gaps_bottom)
+
+    mask, info_top, info_bottom = make_parallel_membranes(
+        gaps_top, gaps_bottom,
+        separation_nm=1000.0, pixel_size_nm=PIXEL_SIZE_NM, seed=7,
+    )
+    gaps = find_gaps(mask, pixel_size_nm=PIXEL_SIZE_NM)
+
+    assert len(gaps) == 3, (
+        f"Expected 3 gaps (2 top + 1 bottom), found {len(gaps)}: "
+        f"{[g['length_nm'] for g in gaps]}"
+    )
+
+    detected = sorted(g["length_nm"] for g in gaps)
+    for det, exp in zip(detected, all_true):
+        assert abs(det - exp) <= TOLERANCE_NM, (
+            f"Gap {det:.1f} nm not within {TOLERANCE_NM} nm of {exp:.1f} nm"
+        )

@@ -8,6 +8,43 @@ from scipy import ndimage
 from skimage.morphology import skeletonize
 
 
+_COS_45 = np.cos(np.pi / 4)
+
+
+def _heading_at_endpoint(
+    skel_component: NDArray[np.bool_], endpoint: NDArray, n_walk: int = 10,
+) -> NDArray[np.float64] | None:
+    """Outward heading at a skeleton endpoint, from the last ~n_walk pixels."""
+    r, c = int(endpoint[0]), int(endpoint[1])
+    h, w = skel_component.shape
+    visited = {(r, c)}
+    cur_r, cur_c = r, c
+
+    for _ in range(n_walk):
+        found = None
+        for dr in [-1, 0, 1]:
+            for dc in [-1, 0, 1]:
+                if dr == 0 and dc == 0:
+                    continue
+                nr, nc = cur_r + dr, cur_c + dc
+                if 0 <= nr < h and 0 <= nc < w and (nr, nc) not in visited and skel_component[nr, nc]:
+                    found = (nr, nc)
+                    break
+            if found is not None:
+                break
+        if found is None:
+            break
+        visited.add(found)
+        cur_r, cur_c = found
+
+    dr = float(r - cur_r)
+    dc = float(c - cur_c)
+    norm = np.sqrt(dr * dr + dc * dc)
+    if norm < 1e-10:
+        return None
+    return np.array([dr / norm, dc / norm])
+
+
 def _endpoints(skel: NDArray[np.bool_]) -> NDArray[np.intp]:
     """Return (N, 2) array of [row, col] skeleton endpoint coordinates."""
     kernel = np.ones((3, 3), dtype=int)
@@ -78,6 +115,14 @@ def find_gaps(
         if len(pts) > 0:
             piece_endpoints[gid] = pts
 
+    endpoint_headings: dict[tuple[int, int], NDArray[np.float64]] = {}
+    for gid, pts in piece_endpoints.items():
+        component = skel_labels == gid
+        for pt in pts:
+            heading = _heading_at_endpoint(component, pt)
+            if heading is not None:
+                endpoint_headings[(int(pt[0]), int(pt[1]))] = heading
+
     max_gap_px = max_gap_nm / pixel_size_nm
     candidates: list[tuple[float, int, int, int, int]] = []
 
@@ -89,8 +134,20 @@ def find_gaps(
             for pa in pts_a:
                 for pb in pts_b:
                     dist_px = np.sqrt(float((pa[0] - pb[0]) ** 2 + (pa[1] - pb[1]) ** 2))
-                    if dist_px <= max_gap_px:
-                        candidates.append((dist_px, pa[0], pa[1], pb[0], pb[1]))
+                    if dist_px > max_gap_px or dist_px < 1e-10:
+                        continue
+                    key_a = (int(pa[0]), int(pa[1]))
+                    key_b = (int(pb[0]), int(pb[1]))
+                    h_a = endpoint_headings.get(key_a)
+                    h_b = endpoint_headings.get(key_b)
+                    if h_a is None or h_b is None:
+                        continue
+                    gap_dir = np.array([pb[0] - pa[0], pb[1] - pa[1]], dtype=float) / dist_px
+                    if np.dot(h_a, gap_dir) < _COS_45:
+                        continue
+                    if np.dot(h_b, -gap_dir) < _COS_45:
+                        continue
+                    candidates.append((dist_px, pa[0], pa[1], pb[0], pb[1]))
 
     candidates.sort(key=lambda c: c[0])
 
