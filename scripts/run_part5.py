@@ -18,7 +18,7 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from bm.patterns import FEATURES, add_thickness_features, cluster_stretches
+from bm.patterns import FEATURES, SHAPE_FEATURES, add_thickness_features, cluster_stretches
 
 THICKNESS_PATH = Path(__file__).resolve().parents[1] / "data" / "karol_thickness.csv"
 
@@ -136,16 +136,30 @@ def main() -> None:
         default="data/raw/TEM_nxs_files",
         help="Folder with clean .nxs TEM files for crops",
     )
+    parser.add_argument("--out", default=str(OUT_DIR), help="Output folder (default: outputs/part5)")
+    parser.add_argument("--shape-only", action="store_true",
+                        help="Cluster on shape only (waviness, bulges, branch points); no thickness")
+    parser.add_argument("--exclude", default="",
+                        help="Comma-separated image stems to leave out, e.g. Os80_IIb_01,Os80_IIb_10")
     args = parser.parse_args()
+    out_dir = Path(args.out)
 
     df = pd.read_csv(args.stretches)
     print(f"Loaded {len(df)} stretches from {args.stretches}")
+    if args.exclude:
+        drop = {x.strip() for x in args.exclude.split(",") if x.strip()}
+        df = df[~df["image"].map(_clean_stem).isin(drop)].reset_index(drop=True)
+        print(f"Excluded {sorted(drop)} -> {len(df)} stretches left")
 
-    df = add_thickness_features(df, THICKNESS_PATH)
-    n_with = df["thickness_median_nm"].notna().sum()
-    print(f"Thickness joined: {n_with}/{len(df)} stretches have >= 5 nearby points")
+    if args.shape_only:
+        feats = SHAPE_FEATURES
+    else:
+        feats = FEATURES
+        df = add_thickness_features(df, THICKNESS_PATH)
+        n_with = df["thickness_median_nm"].notna().sum()
+        print(f"Thickness joined: {n_with}/{len(df)} stretches have >= 5 nearby points")
 
-    df, pca, scaler, best_k, scores = cluster_stretches(df)
+    df, pca, scaler, best_k, scores = cluster_stretches(df, features=feats)
 
     print("\n=== Silhouette scores ===")
     for k, s in sorted(scores.items()):
@@ -160,7 +174,7 @@ def main() -> None:
         sub = df_clustered[df_clustered["cluster"] == cid]
         images = sorted(sub["image"].unique())
         print(f"\n  Cluster {cid}  (n={len(sub)})")
-        for feat in FEATURES:
+        for feat in feats:
             print(f"    mean {feat}: {sub[feat].mean():.4f}")
         print(f"    images: {', '.join(_clean_stem(im) for im in images)}")
 
@@ -178,26 +192,26 @@ def main() -> None:
                 f"  {_clean_stem(row['image'])} "
                 f"row={row['center_row']:.0f} col={row['center_col']:.0f} "
                 f"wavy={row['waviness']:.3f} bulges={int(row['n_bulges'])} "
-                f"bp={int(row['n_branch_points'])} "
-                f"thick={row['thickness_median_nm']:.1f}"
+                f"bp={int(row['n_branch_points'])}"
+                + (f" thick={row['thickness_median_nm']:.1f}" if 'thickness_median_nm' in row else "")
             )
 
-    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    out_dir.mkdir(parents=True, exist_ok=True)
     csv_cols = [
         "image", "pixel_size_nm", "center_row", "center_col",
-        *FEATURES, "cluster", "outlier", "pc1", "pc2",
+        *feats, "cluster", "outlier", "pc1", "pc2",
     ]
-    df[csv_cols].to_csv(OUT_DIR / "clusters.csv", index=False)
-    print(f"\nSaved {OUT_DIR / 'clusters.csv'}")
+    df[csv_cols].to_csv(out_dir / "clusters.csv", index=False)
+    print(f"\nSaved {out_dir / 'clusters.csv'}")
 
-    save_pca_plot(df_clustered, OUT_DIR / "pca.png")
-    print(f"Saved {OUT_DIR / 'pca.png'}")
+    save_pca_plot(df_clustered, out_dir / "pca.png")
+    print(f"Saved {out_dir / 'pca.png'}")
 
     nxs_folder = Path(args.nxs_folder)
     if nxs_folder.exists():
-        save_example_crops(df, nxs_folder, OUT_DIR)
-        n_examples = len(list((OUT_DIR / "examples").glob("*.png")))
-        print(f"Saved {n_examples} example crops to {OUT_DIR / 'examples'}/")
+        save_example_crops(df, nxs_folder, out_dir)
+        n_examples = len(list((out_dir / "examples").glob("*.png")))
+        print(f"Saved {n_examples} example crops to {out_dir / 'examples'}/")
     else:
         print(f"Skipping crops — {nxs_folder} not found")
 

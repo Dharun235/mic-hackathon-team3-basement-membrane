@@ -37,6 +37,10 @@ python3 scripts/download_data.py
 
 This downloads about 760 MB from [NOMAD](https://nomad.physik.hu-berlin.de/projects/NE1mfyAZTMGXYMzBg_bhCQ) into `data/raw/`. The data is CC BY 4.0 and is not committed to git. Start with `data/raw/example_basallamina_v1.ipynb`.
 
+## Parts 4 and 5: interruptions, irregularities and patterns
+
+Measure gaps, waviness, bulges and branch points on any basement-membrane mask (hand-drawn or predicted), then cluster the 1 µm stretches to find morphological groups and outliers. Thickness from grey-value profiles (Karol's method) is included when available. See [docs/PARTS_4_5.md](docs/PARTS_4_5.md) for details, results and expert labels.
+
 ## Contribute
 
 `main` is protected, so all changes go through a pull request:

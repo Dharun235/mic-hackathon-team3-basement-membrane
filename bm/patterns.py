@@ -15,7 +15,8 @@ from sklearn.ensemble import IsolationForest
 from sklearn.metrics import silhouette_score
 from sklearn.preprocessing import StandardScaler
 
-FEATURES = ["waviness", "n_bulges", "n_branch_points", "thickness_median_nm", "thickness_cv"]
+SHAPE_FEATURES = ["waviness", "n_bulges", "n_branch_points"]
+FEATURES = [*SHAPE_FEATURES, "thickness_median_nm", "thickness_cv"]
 
 
 def _clean_stem(image_name: str) -> str:
@@ -73,6 +74,7 @@ def add_thickness_features(
 def cluster_stretches(
     df: pd.DataFrame,
     seed: int = 42,
+    features: list[str] | None = None,
 ) -> tuple[pd.DataFrame, Any, Any, int, dict[int, float]]:
     """Standardise, PCA, k-means, and isolation-forest on *df*.
 
@@ -92,8 +94,9 @@ def cluster_stretches(
     scores : dict
         ``{k: silhouette_score}`` for each k tried.
     """
+    features = FEATURES if features is None else features
     df = df.copy()
-    has_features = df[FEATURES].notna().all(axis=1)
+    has_features = df[features].notna().all(axis=1)
     df_cluster = df[has_features].copy()
     df_no = df[~has_features].copy()
 
@@ -103,7 +106,7 @@ def cluster_stretches(
         df_no["cluster"] = -1
         df_no["outlier"] = False
 
-    X = df_cluster[FEATURES].values.astype(float)
+    X = df_cluster[features].values.astype(float)
     scaler = StandardScaler()
     X_std = scaler.fit_transform(X)
 

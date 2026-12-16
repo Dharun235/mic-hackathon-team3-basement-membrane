@@ -156,9 +156,15 @@ def main() -> None:
         help="Folder of predicted masks (.npy or .png). "
         "Pixel size read from matching .nxs in FOLDER.",
     )
+    parser.add_argument(
+        "--out",
+        default=str(OUT_DIR),
+        help="Output folder (default: outputs/part4)",
+    )
     args = parser.parse_args()
 
     nxs_folder = Path(args.folder)
+    out_dir = Path(args.out)
 
     all_gaps: list[dict] = []
     all_stretches: list[dict] = []
@@ -203,9 +209,9 @@ def main() -> None:
         "n_bulges", "n_branch_points",
     ]
 
-    write_csv(OUT_DIR / "gaps.csv", all_gaps, gap_fields)
-    write_csv(OUT_DIR / "stretches.csv", all_stretches, stretch_fields)
-    write_csv(OUT_DIR / "summary.csv", all_summaries, summary_fields)
+    write_csv(out_dir / "gaps.csv", all_gaps, gap_fields)
+    write_csv(out_dir / "stretches.csv", all_stretches, stretch_fields)
+    write_csv(out_dir / "summary.csv", all_summaries, summary_fields)
 
     print("\n=== summary.csv ===")
     widths = {k: max(len(k), max(len(str(r[k])) for r in all_summaries))
