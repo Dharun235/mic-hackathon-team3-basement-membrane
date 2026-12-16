@@ -2,7 +2,7 @@
 
 Team 3, ML in Microscopy Hackathon 2026.
 
-**Team:** Dharunkumar Senthilkumar, Karol Murgrabia, Vismayashhree
+**Team:** Dharunkumar Senthilkumar, Karol Murgrabia, Vismayashhree (Dr Dhanashree)
 
 ## Challenge description
 
