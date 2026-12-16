@@ -1,0 +1,21 @@
+[project]
+name = "basement-membrane"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = [
+    "h5py",
+    "hdf5plugin",
+    "numpy",
+    "opencv-python-headless",
+    "scikit-image",
+    "torch",
+]
+
+[dependency-groups]
+dev = ["pytest"]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]

@@ -37,18 +37,49 @@ python3 scripts/download_data.py
 
 This downloads about 760 MB from [NOMAD](https://nomad.physik.hu-berlin.de/projects/NE1mfyAZTMGXYMzBg_bhCQ) into `data/raw/`. The data is CC BY 4.0 and is not committed to git. Start with `data/raw/example_basallamina_v1.ipynb`.
 
-## Contribute
+## Segment
 
-We use two branches. Work on `main2`, then open a pull request to bring it into `main`, which is protected:
+A network trained on kidney basement membrane ([FPW-DL](https://github.com/najafian-lab/fpw-dl-v1)) is fine-tuned on 6 annotated lung TEM images. Every image is first resampled to 8 nm per pixel using its own pixel size. An NVIDIA GPU is needed; a free Kaggle one takes about 50 minutes.
 
 ```bash
-git switch main2 && git pull
-# edit and commit
-git push
-gh pr create --base main --head main2
+uv sync
+curl -L --create-dirs --output-dir data/kidney --remote-name-all https://raw.githubusercontent.com/najafian-lab/fpw-dl-v1/main/model/{weights.h5,model.json}
+uv run python src/train.py    # saves outputs/model.pt
+uv run python src/predict.py  # saves outputs/masks/
 ```
 
-Merge with a merge commit, not squash, and keep `main2` afterwards.
+`outputs/masks/` gets one boolean `<image>.npy` for each image without an expert mask, on the same pixel grid as `<image>.nxs`. A break in a mask is not always a real gap, because the model can miss membrane.
+
+### Results
+
+Trained on 05, 11, 17, 26, 28 and 39. Scored once on the other three annotated TEM images:
+
+| Image | Dice | IoU | clDice | Membrane found | Marks that are right |
+|---|---|---|---|---|---|
+| 38 | 0.478 | 0.314 | 0.593 | 98% | 43% |
+| 44 | 0.766 | 0.620 | 0.911 | 91% | 91% |
+| 46 | 0.691 | 0.528 | 0.809 | 88% | 75% |
+| **Mean** | **0.645** | **0.488** | **0.771** | **93%** | **69%** |
+
+The last two columns are measured along the centre line. Limits: only three test images, the model fails on SBF-SEM (Dice 0), and it is unreliable on zoomed-out TEM images (01, 10, 32, 33).
+
+### Credits
+
+- Network and kidney weights: [FPW-DL](https://github.com/najafian-lab/fpw-dl-v1), MIT, Najafian Lab
+- Loss, tile sampling and training loop: adapted from [MembraneAI](https://github.com/roanenicki/membraneai-mic-hackathon3), MIT, roanenicki
+
+## Contribute
+
+The segmentation code is on `membrane-seg`. Work there, then open a pull request to bring it into `main`, which is protected:
+
+```bash
+git switch membrane-seg && git pull
+# edit and commit
+git push
+gh pr create --base main --head membrane-seg
+```
+
+Merge with a merge commit, not squash, and keep `membrane-seg` afterwards.
 
 Code practices and dataset pitfalls are in [CLAUDE.md](CLAUDE.md).
 
