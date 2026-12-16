@@ -1,9 +1,6 @@
 """Fine-tune the kidney basement-membrane network on 6 annotated lung TEM images.
 
 python src/train.py  saves outputs/model.pt
-
-The tile sampling and training loop are adapted from
-https://github.com/roanenicki/membraneai-mic-hackathon3 (MIT, Copyright (c) 2026 roanenicki)
 """
 
 import argparse

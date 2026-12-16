@@ -1,6 +1,4 @@
 """Dice + cross-entropy + soft clDice (Shit et al., CVPR 2021) for thin lines.
-
-Adapted from https://github.com/roanenicki/membraneai-mic-hackathon3 (MIT, Copyright (c) 2026 roanenicki)
 """
 
 import torch
