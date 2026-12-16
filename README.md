@@ -92,8 +92,4 @@ Merge with a merge commit, not squash, and keep `membrane-seg` afterwards.
 
 Code practices and dataset pitfalls are in [CLAUDE.md](CLAUDE.md).
 
-Google drive - https://drive.google.com/drive/folders/0AGrRedcEYMh3Uk9PVA
-
-Hackathon problems - https://miro.com/app/board/uXjVH5mMH78=/?share_link_id=878404743989
-
 Global kickoff - https://www.youtube.com/live/7uA6rCvJR_M
