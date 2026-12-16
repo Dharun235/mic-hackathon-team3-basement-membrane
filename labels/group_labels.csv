@@ -1,0 +1,16 @@
+crop_id,cluster,image,waviness,n_bulges,n_branch_points,expert_label,note
+P01,C0,Os80_IIb_11,1.01,0,0,smooth membrane,
+P02,C0,Os80_IIb_11,1.02,0,0,fold or hairpin,
+P03,C0,Os80_IIb_38,1.00,0,0,smooth membrane,
+P04,C1,Os80_IIb_28,1.01,0,1,branch / split,
+P05,C1,Os80_IIb_39,1.01,0,1,branch / split,
+P06,C1,Os80_IIb_05,1.04,0,1,bulge / thickening,
+P07,C2,Os80_IIb_28,1.62,0,0,fold or hairpin,also bulge
+P08,C2,Os80_IIb_38,1.38,0,0,fold or hairpin,unclear; no two layers together
+P09,C2,Os80_IIb_39,1.51,0,0,fold or hairpin,
+P10,C3,Os80_IIb_44,1.46,1,1,fold or hairpin,bulge and not properly marked
+P11,C3,Os80_IIb_44,1.08,1,0,bulge / thickening,
+P12,C3,Os80_IIb_44,1.04,1,1,bulge / thickening,
+P15,OUT,Os80_IIb_38,1.49,0,0,fold or hairpin,
+P16,OUT,Os80_IIb_11,1.46,0,1,branch / split,
+P18,OUT,Os80_IIb_46,1.41,0,2,fold or hairpin,bulge
