@@ -76,6 +76,7 @@ The last two columns are measured along the centre line. Limits: only three test
 ### Credits
 
 - Network and kidney weights: [FPW-DL](https://github.com/najafian-lab/fpw-dl-v1), MIT, Najafian Lab
+- Loss, tile sampling and training loop: adapted from [MembraneAI](https://github.com/roanenicki/membraneai-mic-hackathon3), MIT, roanenicki
 
 ## Contribute
 
