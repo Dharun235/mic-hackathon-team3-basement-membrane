@@ -39,7 +39,7 @@ This downloads about 760 MB from [NOMAD](https://nomad.physik.hu-berlin.de/proje
 
 ## Segment
 
-A network trained on kidney basement membrane ([FPW-DL](https://github.com/najafian-lab/fpw-dl-v1)) is fine-tuned on 6 annotated lung TEM images. Every image is first resampled to 8 nm per pixel using its own pixel size. An NVIDIA GPU is needed; a free Kaggle one takes about 50 minutes.
+A network trained on kidney basement membrane ([FPW-DL](https://github.com/najafian-lab/fpw-dl-v1)) is fine-tuned on 6 annotated lung TEM images. Every image is first resampled to 8 nm per pixel using its own pixel size. An NVIDIA GPU is needed.
 
 ```bash
 uv sync
@@ -49,6 +49,16 @@ uv run python src/predict.py  # saves outputs/masks/
 ```
 
 `outputs/masks/` gets one boolean `<image>.npy` for each image without an expert mask, on the same pixel grid as `<image>.nxs`. A break in a mask is not always a real gap, because the model can miss membrane.
+
+### How it was trained
+
+1. **Start:** the FPW-DL network with its published kidney weights.
+2. **Data:** 6 lung TEM images (05, 11, 17, 26, 28, 39) with the expert masks used as drawn, resampled to 8 nm per pixel.
+3. **Input:** random 512 × 512 tiles, 70% placed on membrane, with flips, rotations, zoom, blur, noise and contrast changes.
+4. **Training:** all layers, 40 epochs of 100 steps, 8 tiles per step, AdamW, learning rate 1e-4, loss = Dice + cross-entropy + clDice.
+5. **Hardware:** one free Kaggle T4 GPU, about 40 minutes, then about 15 minutes to make the masks.
+
+The test images were never used in training or to choose a model.
 
 ### Results
 
