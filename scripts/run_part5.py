@@ -18,7 +18,9 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from bm.patterns import FEATURES, cluster_stretches
+from bm.patterns import FEATURES, add_thickness_features, cluster_stretches
+
+THICKNESS_PATH = Path(__file__).resolve().parents[1] / "data" / "karol_thickness.csv"
 
 OUT_DIR = Path(__file__).resolve().parents[1] / "outputs" / "part5"
 IMAGE_PATH = "entry1/measurement/event1/image1/image_2d/real"
@@ -139,6 +141,10 @@ def main() -> None:
     df = pd.read_csv(args.stretches)
     print(f"Loaded {len(df)} stretches from {args.stretches}")
 
+    df = add_thickness_features(df, THICKNESS_PATH)
+    n_with = df["thickness_median_nm"].notna().sum()
+    print(f"Thickness joined: {n_with}/{len(df)} stretches have >= 5 nearby points")
+
     df, pca, scaler, best_k, scores = cluster_stretches(df)
 
     print("\n=== Silhouette scores ===")
@@ -146,24 +152,34 @@ def main() -> None:
         tag = " <-- best" if k == best_k else ""
         print(f"  k={k}  silhouette={s:.4f}{tag}")
 
-    print(f"\n=== Clusters (k={best_k}) ===")
-    for cid in sorted(df["cluster"].unique()):
-        sub = df[df["cluster"] == cid]
+    df_clustered = df[df["cluster"] >= 0]
+    df_unclustered = df[df["cluster"] == -1]
+
+    print(f"\n=== Clusters (k={best_k}, n={len(df_clustered)}) ===")
+    for cid in sorted(df_clustered["cluster"].unique()):
+        sub = df_clustered[df_clustered["cluster"] == cid]
         images = sorted(sub["image"].unique())
         print(f"\n  Cluster {cid}  (n={len(sub)})")
         for feat in FEATURES:
             print(f"    mean {feat}: {sub[feat].mean():.4f}")
         print(f"    images: {', '.join(_clean_stem(im) for im in images)}")
 
-    n_outliers = df["outlier"].sum()
+    if len(df_unclustered):
+        print(f"\n=== Unclustered (no thickness): {len(df_unclustered)} stretches ===")
+        for im in sorted(df_unclustered["image"].unique()):
+            n = (df_unclustered["image"] == im).sum()
+            print(f"  {_clean_stem(im)}: {n}")
+
+    n_outliers = df_clustered["outlier"].sum()
     print(f"\n=== Outliers: {n_outliers} ===")
     if n_outliers:
-        for _, row in df[df["outlier"]].iterrows():
+        for _, row in df_clustered[df_clustered["outlier"]].iterrows():
             print(
                 f"  {_clean_stem(row['image'])} "
                 f"row={row['center_row']:.0f} col={row['center_col']:.0f} "
                 f"wavy={row['waviness']:.3f} bulges={int(row['n_bulges'])} "
-                f"bp={int(row['n_branch_points'])}"
+                f"bp={int(row['n_branch_points'])} "
+                f"thick={row['thickness_median_nm']:.1f}"
             )
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
@@ -174,7 +190,7 @@ def main() -> None:
     df[csv_cols].to_csv(OUT_DIR / "clusters.csv", index=False)
     print(f"\nSaved {OUT_DIR / 'clusters.csv'}")
 
-    save_pca_plot(df, OUT_DIR / "pca.png")
+    save_pca_plot(df_clustered, OUT_DIR / "pca.png")
     print(f"Saved {OUT_DIR / 'pca.png'}")
 
     nxs_folder = Path(args.nxs_folder)
