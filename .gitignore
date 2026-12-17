@@ -1,6 +1,7 @@
-# Dataset and generated artefacts: never commit
+# The full dataset and local outputs stay local. Final results are in results/
 /data/
 /outputs/
+/my_results/
 *.nxs
 *.tif
 *.tiff
@@ -8,6 +9,10 @@
 *.pth
 *.ckpt
 *.onnx
+!/examples/*.nxs
+!/models/membrane.pt
+/models/kidney/weights.h5
+*.zip
 
 # Python
 __pycache__/
