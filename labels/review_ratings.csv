@@ -1,0 +1,13 @@
+image,rating,pixel_size_nm,summary
+Os80_IIb_03,Good,4.19,capillary walls correct
+Os80_IIb_08,Good,5.51,capillary walls correct; collagen fragments at top
+Os80_IIb_15,Good,5.51,capillary wall correct all round (incl. left wall); fragments inside lumen and interstitium
+Os80_IIb_18,Good,3.38,capillary band correct; loop around collagen fan
+Os80_IIb_20,Good,5.51,capillary walls and Y-branch correct
+Os80_IIb_21,Good,3.38,all lines correct incl. Y-branch; mask too wide in places
+Os80_IIb_22,Good,3.38,epithelial and endothelial membranes and band beside capillary correct
+Os80_IIb_43,Good,5.51,all main lines correct; one curl
+Os80_IIb_24,Partial,3.38,middle and right lines are membrane; loop and fragments wrong; left edge ignore
+Os80_IIb_25,Partial,3.38,middle and right lines are membrane; top loop wrong; left edge ignore
+Os80_IIb_42,Partial,4.19,lines under the epithelium on both sides are membrane; fragments inside collagen wrong
+Os80_IIb_34,Bad,7.35,only the top line under the epithelium is membrane; the rest is collagen or unclear
