@@ -10,6 +10,8 @@ from skimage.morphology import skeletonize
 
 from bm.continuity import _endpoints, _fill_small_holes, _remove_spurs
 
+MIN_BRANCH_NM = 200.0  # shorter side branches are artefacts of the centre line
+
 
 def _trace_centreline(
     skel_component: NDArray[np.bool_],
@@ -50,6 +52,27 @@ def _trace_centreline(
         path.append(found)
 
     return path
+
+
+def _trace_all_branches(
+    skel_component: NDArray[np.bool_], min_branch_px: float,
+) -> list[list[tuple[int, int]]]:
+    """Trace *skel_component* until every branch longer than *min_branch_px* is covered once.
+
+    One walk follows a single branch at each junction, so the rest is traced in further walks.
+    """
+    paths = []
+    todo = [skel_component]
+    while todo:
+        piece = todo.pop()
+        path = _trace_centreline(piece)
+        paths.append(path)
+        rest = piece.copy()
+        rest[tuple(np.array(path).T)] = False
+        labels, n = ndimage.label(rest, structure=np.ones((3, 3), dtype=int))
+        sizes = np.bincount(labels.ravel(), minlength=n + 1)
+        todo += [labels == i for i in range(1, n + 1) if sizes[i] >= min_branch_px]
+    return [p for i, p in enumerate(paths) if i == 0 or len(p) >= min_branch_px]
 
 
 def _cut_path(
@@ -172,7 +195,7 @@ def measure_segments(
     cleaned = _fill_small_holes(mask > 0, max_hole_area_px)
 
     skel = skeletonize(cleaned)
-    skel = _remove_spurs(skel, 200.0 / pixel_size_nm)
+    skel = _remove_spurs(skel, MIN_BRANCH_NM / pixel_size_nm)
 
     dt = distance_transform_edt(cleaned)
 
@@ -190,14 +213,17 @@ def measure_segments(
 
     for gid in range(1, n_groups + 1):
         component = skel_labels == gid
-        path = _trace_centreline(component)
-        if len(path) < 2:
-            continue
-        for seg_pixels in _cut_path(path, segment_px):
-            if len(seg_pixels) < 2:
+        for path in _trace_all_branches(component, MIN_BRANCH_NM / pixel_size_nm):
+            if len(path) < 2:
                 continue
-            results.append(
-                _measure_one_segment(seg_pixels, dt, bp_labels, pixel_size_nm)
-            )
+            for seg_pixels in _cut_path(path, segment_px):
+                if len(seg_pixels) < 2:
+                    continue
+                results.append(
+                    _measure_one_segment(seg_pixels, dt, bp_labels, pixel_size_nm)
+                )
+            # The branches that meet at a junction must not all count it.
+            counted = np.unique(bp_labels[tuple(np.array(path).T)])
+            bp_labels[np.isin(bp_labels, counted)] = 0
 
     return results

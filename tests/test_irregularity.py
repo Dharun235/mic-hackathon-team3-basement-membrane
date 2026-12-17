@@ -84,3 +84,12 @@ def test_width_matches_band():
         assert abs(s["mask_width_mean_nm"] - 60) <= 15, (
             f"Width {s['mask_width_mean_nm']:.1f} nm not within 15 nm of 60 nm"
         )
+
+
+def test_every_branch_is_measured():
+    """A cross of two straight 4 um bands has 8 um of membrane, whichever way the first walk turns."""
+    mask = np.zeros((420, 420), dtype=np.uint8)
+    mask[207:214, 10:410] = 1
+    mask[10:410, 207:214] = 1
+    total_nm = sum(s["length_nm"] for s in measure_segments(mask, PIXEL_SIZE_NM))
+    assert 0.9 * 8000 <= total_nm <= 1.05 * 8000, total_nm
