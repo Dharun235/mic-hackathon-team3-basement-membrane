@@ -137,6 +137,8 @@ def main() -> None:
         help="Folder with clean .nxs TEM files for crops",
     )
     parser.add_argument("--out", default=str(OUT_DIR), help="Output folder (default: outputs/part5)")
+    parser.add_argument("--thickness", type=Path, default=THICKNESS_PATH,
+                        help="Thickness table from scripts/run_thickness.py")
     parser.add_argument("--shape-only", action="store_true",
                         help="Cluster on shape only (waviness, bulges, branch points); no thickness")
     parser.add_argument("--exclude", default="",
@@ -155,7 +157,7 @@ def main() -> None:
         feats = SHAPE_FEATURES
     else:
         feats = FEATURES
-        df = add_thickness_features(df, THICKNESS_PATH)
+        df = add_thickness_features(df, args.thickness)
         n_with = df["thickness_median_nm"].notna().sum()
         print(f"Thickness joined: {n_with}/{len(df)} stretches have >= 5 nearby points")
 

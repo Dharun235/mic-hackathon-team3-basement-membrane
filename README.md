@@ -85,6 +85,23 @@ We searched the literature with the [Valency](https://valency.io) MCP server ins
 - Network and kidney weights: [FPW-DL](https://github.com/najafian-lab/fpw-dl-v1), MIT, Najafian Lab
 - Loss, tile sampling and training loop: adapted from [MembraneAI](https://github.com/roanenicki/membraneai-mic-hackathon3), MIT, roanenicki
 
+## Measure
+
+These steps run on a normal computer, without a GPU. They work on the model masks, or on the organisers' masks if `--masks` is left out.
+
+```bash
+uv run python scripts/run_thickness.py --masks outputs/masks --out outputs/thickness.csv
+uv run python scripts/run_part4.py --masks outputs/masks --out outputs/part4
+uv run python scripts/run_part5.py --stretches outputs/part4/stretches.csv --thickness outputs/thickness.csv \
+    --exclude Os80_IIb_01,Os80_IIb_10,Os80_IIb_32,Os80_IIb_33 --out outputs/part5
+```
+
+1. **Thickness** (Karol): the distance between the two edges of the membrane, read from the grey values of the image. The mask only says where to look. See [thickness/](thickness).
+2. **Gaps and irregularities** (Vismayashhree): candidate breaks, waviness, bulges and branch points.
+3. **Patterns** (Vismayashhree): groups of similar 1 µm stretches, and unusual stretches. Add `--shape-only` to leave thickness out.
+
+The four excluded images are too zoomed out. Details, results and the expert review of the masks are in [docs/PARTS_4_5.md](docs/PARTS_4_5.md).
+
 ## Contribute
 
 The segmentation code is on `membrane-seg`. Work there, then open a pull request to bring it into `main`, which is protected:
