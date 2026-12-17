@@ -16,15 +16,14 @@ from pathlib import Path
 import sys
 
 import h5py
-import hdf5plugin  # Registers NeXus decompression codecs.
+import hdf5plugin  # noqa: F401 - registers NeXus decompression codecs.
 import numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage as ndi
 from skimage.feature import match_template
+from skimage.morphology import skeletonize
 
-from membrane_measurements import (
-    NX_IMAGE, NX_MASK, axis_step_nm, centerline_geometry, load_input, write_csv,
-)
+from membrane_measurements import NX_IMAGE, NX_MASK, axis_step_nm, load_input, write_csv
 
 
 def align_original(raw, preview, mask):
@@ -163,7 +162,7 @@ def load_prediction(prediction, clean_nxs):
                     or not np.all(np.diff(axis[:]) > 0)):
                 raise ValueError(f'Invalid calibration axis {name}.')
             spacing.append(axis_step_nm(axis))
-    mask, _, _, _ = load_input(prediction, spacing[1], None)
+    mask, _, _ = load_input(prediction, spacing[1])
     if mask.shape != gray.shape:
         raise ValueError(f'Prediction shape {mask.shape} differs from image shape {gray.shape}.')
     if not mask.any():
@@ -174,7 +173,7 @@ def load_prediction(prediction, clean_nxs):
 def measure_image(annotation, raw_path=None, clean_nxs=None):
     """Measure one image. Returns the rows for the table and the edges for the overlay."""
     if clean_nxs is None:
-        mask, spacing, preview, _ = load_input(annotation, None, None)
+        mask, spacing, preview = load_input(annotation)
     else:
         mask, spacing, preview = load_prediction(annotation, clean_nxs)
     if not np.isclose(*spacing, rtol=1e-6, atol=0):
@@ -191,7 +190,7 @@ def measure_image(annotation, raw_path=None, clean_nxs=None):
         if clean_nxs is not None and not np.array_equal(aligned, preview):
             raise ValueError('Aligned TIFF differs from the clean NeXus image.')
     tiff_row, tiff_col = offset
-    _, centerline, _, _ = centerline_geometry(mask, spacing)
+    centerline = skeletonize(mask)
     arms, junctions = split_arms(centerline)
     junction_distance = ndi.distance_transform_edt(~junctions) if junctions.any() else np.full(mask.shape, np.inf)
     radius_image = ndi.distance_transform_edt(mask)

@@ -8,7 +8,7 @@ from scipy import ndimage
 from scipy.ndimage import distance_transform_edt, gaussian_filter1d
 from skimage.morphology import skeletonize
 
-from bm.continuity import _endpoints, _fill_small_holes, _remove_spurs
+from bm.continuity import _fill_small_holes, _remove_spurs
 
 PATH_STEP_PX = 8  # the saved path keeps every 8th pixel
 MIN_BRANCH_NM = 200.0  # shorter side branches are artefacts of the centre line

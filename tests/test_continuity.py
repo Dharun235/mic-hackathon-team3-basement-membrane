@@ -43,7 +43,7 @@ def test_parallel_membranes_no_cross_pairing():
     gaps_bottom = [300.0]
     all_true = sorted(gaps_top + gaps_bottom)
 
-    mask, info_top, info_bottom = make_parallel_membranes(
+    mask, _, _ = make_parallel_membranes(
         gaps_top, gaps_bottom,
         separation_nm=1000.0, pixel_size_nm=PIXEL_SIZE_NM, seed=7,
     )
