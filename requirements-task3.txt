@@ -1,6 +1,0 @@
-numpy>=1.26
-scipy>=1.11
-scikit-image>=0.22
-h5py>=3.9
-hdf5plugin>=4.4
-Pillow>=10.2

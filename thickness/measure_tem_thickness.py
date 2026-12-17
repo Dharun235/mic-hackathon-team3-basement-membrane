@@ -1,15 +1,21 @@
 """Estimate local TEM band thickness on aligned original micrographs."""
 
 import argparse
+from collections import Counter
 import re
 from pathlib import Path
+import sys
 
+import h5py
+import hdf5plugin  # Registers NeXus decompression codecs.
 import numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage as ndi
 from skimage.feature import match_template
 
-from membrane_measurements import centerline_geometry, load_input, write_csv
+from membrane_measurements import (
+    NX_IMAGE, NX_MASK, axis_step_nm, centerline_geometry, load_input, write_csv,
+)
 
 
 def align_original(raw, preview, mask):
@@ -131,14 +137,49 @@ def measure_arm(smoothed, arm, radius_image, junction_distance, pixel_nm):
     return results
 
 
-def measure_image(annotation, raw_path):
-    mask, spacing, preview, _ = load_input(annotation, None, None)
-    if not np.isclose(*spacing):
+def load_prediction(prediction, clean_nxs):
+    """Load a calibrated 8-bit clean image and a prediction on its pixel grid."""
+    with h5py.File(clean_nxs) as source:
+        if f'{NX_MASK}/real' in source:
+            raise ValueError('Expected an unannotated clean NeXus file.')
+        grid = source[NX_IMAGE]
+        gray = grid['real'][()]
+        if gray.ndim != 2 or gray.dtype != np.uint8:
+            raise ValueError('Expected a 2-D 8-bit grayscale TEM image.')
+        spacing = []
+        for dim, name in enumerate(('axis_j', 'axis_i')):
+            axis = grid[name]
+            if (axis.shape != (gray.shape[dim],)
+                    or grid.attrs.get(f'{name}_indices', dim) != dim
+                    or not np.all(np.diff(axis[:]) > 0)):
+                raise ValueError(f'Invalid calibration axis {name}.')
+            spacing.append(axis_step_nm(axis))
+    mask, _, _, _ = load_input(prediction, spacing[1], None)
+    if mask.shape != gray.shape:
+        raise ValueError(f'Prediction shape {mask.shape} differs from image shape {gray.shape}.')
+    if not mask.any():
+        raise ValueError('Empty prediction.')
+    return mask, spacing, gray
+
+
+def measure_image(annotation, raw_path=None, clean_nxs=None):
+    if clean_nxs is None:
+        mask, spacing, preview, _ = load_input(annotation, None, None)
+    else:
+        mask, spacing, preview = load_prediction(annotation, clean_nxs)
+    if not np.isclose(*spacing, rtol=1e-6, atol=0):
         raise ValueError('This profile measurement requires square pixels.')
-    pixel_nm = spacing[0]
-    with Image.open(raw_path) as image:
-        raw = np.asarray(image.convert('L'))
-    aligned, offset = align_original(raw, preview, mask)
+    pixel_nm = spacing[1] if clean_nxs is not None else spacing[0]
+    image_id = clean_nxs.stem if clean_nxs is not None else raw_path.stem
+    aligned, offset = preview, (None, None)
+    if raw_path is not None:
+        with Image.open(raw_path) as image:
+            if clean_nxs is not None and (image.mode != 'L' or image.getexif().get(274, 1) != 1):
+                raise ValueError('Expected an unrotated 8-bit grayscale TIFF.')
+            raw = np.asarray(image.convert('L'))
+        aligned, offset = align_original(raw, preview, mask)
+        if clean_nxs is not None and not np.array_equal(aligned, preview):
+            raise ValueError('Aligned TIFF differs from the clean NeXus image.')
     tiff_row, tiff_col = offset
     _, centerline, _, _ = centerline_geometry(mask, spacing)
     arms, junctions = split_arms(centerline)
@@ -161,44 +202,104 @@ def measure_image(annotation, raw_path):
             sustained = sum(p[2] > high and np.hypot(p[0] - row, p[1] - col) <= 3 for p in window) >= 3
             bulge = len(widths) >= 12 and width > high and sustained
             coarse = pixel_nm >= 10 or width < 3 * pixel_nm
-            rows.append((raw_path.stem, row, col, round(width, 4), arm_id, int(bulge),
-                         int(coarse), round(pixel_nm, 6), round(contrast, 3), row + tiff_row, col + tiff_col))
+            rows.append((
+                image_id, row, col, round(width, 4), arm_id, int(bulge), int(coarse),
+                round(pixel_nm, 6), round(contrast, 3),
+                row + tiff_row if tiff_row is not None else None,
+                col + tiff_col if tiff_col is not None else None,
+            ))
             if index % 35 == 0 or bulge and index % 10 == 0:
                 examples.append((edges, bulge))
     return rows, examples, aligned, int(centerline.sum()), len(arms), offset
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('challenge_folder', type=Path)
-    parser.add_argument('--output', type=Path, default=Path('output/tem_grayscale_thickness'))
-    args = parser.parse_args()
-    labels = sorted((args.challenge_folder / 'TEM_nxs_files').glob('*Basal*.nxs'))
-    if not labels:
-        raise ValueError('No annotated TEM files were found.')
-    args.output.mkdir(parents=True, exist_ok=True)
-    all_rows, summaries = [], []
-    for annotation in labels:
-        image_id = re.split('_Basal', annotation.stem, flags=re.I)[0]
-        raw = args.challenge_folder / 'TEM_TIF_files' / f'{image_id}.TIF'
-        rows, edges, original, pixels, arms, offset = measure_image(annotation, raw)
+def save_overlay(path, original, edges):
+    overlay = Image.fromarray(original).convert('RGB')
+    drawing = ImageDraw.Draw(overlay)
+    for points, bulge in edges:
+        xy = [tuple(point[::-1]) for point in points]
+        drawing.line(xy, fill='#ff6a38' if bulge else '#43e9eb', width=2)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    overlay.save(path)
+
+
+def run_batch(nxs_folder, output, masks=None, tiff_folder=None, exclude=(), overlays=True):
+    """Measure one model directory or the original annotated TEM set."""
+    if masks is None:
+        labels = sorted(nxs_folder.glob('*Basal*.nxs'))
+        inputs = [(re.split('_Basal', p.stem, flags=re.I)[0], p) for p in labels]
+        if tiff_folder is None:
+            tiff_folder = nxs_folder.parent / 'TEM_TIF_files'
+    else:
+        inputs = [
+            (p.stem, p) for p in sorted(masks.iterdir())
+            if p.is_file() and p.suffix.lower() in {'.npy', '.png'}
+        ]
+    if not inputs:
+        raise ValueError('No input masks were found.')
+
+    output.mkdir(parents=True, exist_ok=True)
+    duplicates = Counter(image_id for image_id, _ in inputs)
+    all_rows, summaries, skipped = [], [], []
+    for image_id, annotation in inputs:
+        try:
+            if image_id in exclude:
+                raise ValueError('Excluded by --exclude-image.')
+            if duplicates[image_id] > 1:
+                raise ValueError('More than one mask has this image ID.')
+            clean = nxs_folder / f'{image_id}.nxs' if masks is not None else None
+            tiff = tiff_folder / f'{image_id}.TIF' if tiff_folder is not None else None
+            rows, edges, original, pixels, arms, offset = measure_image(annotation, tiff, clean)
+        except (OSError, ValueError, KeyError) as err:
+            skipped.append((image_id, annotation.name, str(err)))
+            print(f'{image_id}: skipped image ({err})', file=sys.stderr, flush=True)
+            continue
+        if overlays:
+            save_overlay(output / 'overlays' / f'{image_id}_edges.png', original, edges)
         all_rows.extend(rows)
-        overlay = Image.fromarray(original).convert('RGB')
-        drawing = ImageDraw.Draw(overlay)
-        for points, bulge in edges:
-            xy = [tuple(point[::-1]) for point in points]
-            drawing.line(xy, fill='#ff6a38' if bulge else '#43e9eb', width=2)
-        overlay.save(args.output / f'{image_id}_edges.png')
-        summaries.append((image_id, pixels, len(rows), arms, len({r[4] for r in rows}),
-                          sum(r[5] for r in rows), sum(r[6] for r in rows), *offset))
-        print(f'{image_id}: {len(rows)} accepted profiles, {sum(r[5] for r in rows)} flagged positions', flush=True)
+        bulges = sum(r[5] for r in rows)
+        summaries.append((
+            image_id, pixels, len(rows), pixels - len(rows), arms, len({r[4] for r in rows}),
+            bulges, sum(r[6] for r in rows), *offset,
+        ))
+        print(f'{image_id}: {len(rows)} accepted profiles, {pixels - len(rows)} skipped, '
+              f'{bulges} possible bulges', flush=True)
+
     fields = ['image', 'row', 'col', 'thickness_nm', 'arm_id', 'bulge_flag', 'coarse_sampling',
               'pixel_nm', 'edge_contrast_gray', 'tiff_row', 'tiff_col']
-    write_csv(args.output / 'thickness_per_position.csv', fields[:4], (r[:4] for r in all_rows))
-    write_csv(args.output / 'thickness_quality.csv', fields, all_rows)
-    write_csv(args.output / 'image_summary.csv', ['image', 'skeleton_pixels', 'accepted_profiles',
-              'traced_arms', 'arms_with_profiles', 'bulge_flagged_positions', 'coarse_sampling_positions',
-              'tiff_row_offset', 'tiff_col_offset'], summaries)
+    write_csv(output / 'thickness_per_position.csv', fields[:4], (r[:4] for r in all_rows))
+    write_csv(output / 'thickness_quality.csv', fields, all_rows)
+    write_csv(output / 'image_summary.csv', [
+        'image', 'skeleton_pixels', 'accepted_profiles', 'skipped_positions', 'traced_arms',
+        'arms_with_profiles', 'bulge_flagged_positions', 'coarse_sampling_positions',
+        'tiff_row_offset', 'tiff_col_offset',
+    ], summaries)
+    write_csv(output / 'skipped_images.csv', ['image', 'mask', 'reason'], skipped)
+    return len(summaries)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('challenge_folder', type=Path,
+                        help='Challenge root or the TEM_nxs_files directory.')
+    parser.add_argument('--output', type=Path, default=Path('output/tem_grayscale_thickness'))
+    parser.add_argument('--masks', type=Path, help='Binary .npy or .png directory for one model.')
+    parser.add_argument('--tiff-folder', type=Path,
+                        help='Measure the original TIFF crop after verifying it against the clean NeXus image.')
+    parser.add_argument('--exclude-image', action='append', default=[],
+                        help='Skip an image ID (repeat for additional IDs).')
+    parser.add_argument('--no-overlays', action='store_true')
+    args = parser.parse_args()
+    nxs_folder = args.challenge_folder / 'TEM_nxs_files'
+    if not nxs_folder.is_dir():
+        nxs_folder = args.challenge_folder
+    try:
+        matched = run_batch(nxs_folder, args.output, args.masks, args.tiff_folder,
+                            args.exclude_image, not args.no_overlays)
+    except (OSError, ValueError) as err:
+        parser.error(str(err))
+    if not matched:
+        parser.exit(1, f'No images passed input checks. See {args.output / "skipped_images.csv"}.\n')
 
 
 if __name__ == '__main__':

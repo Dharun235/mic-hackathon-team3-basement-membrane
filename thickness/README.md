@@ -1,14 +1,14 @@
 # Task 3 · Basement membrane thickness
 
-Place `measure_tem_thickness.py` and `membrane_measurements.py` together in the repository root. Use the versions in this bundle as the canonical copies. The scripts are based on Karol’s latest notebook upload. The thickness method is unchanged, with a batch input path for Dharun’s predictions.
+`measure_tem_thickness.py` and `membrane_measurements.py` are in this folder. Run the commands from the repository root. The scripts are based on Karol’s latest notebook upload. The thickness method is unchanged, with a batch input path for Dharun’s predictions.
 
 ## Run one model
 
-With Python 3.11 or newer, install the Task 3 dependencies if they are missing from your environment.
+The dependencies are in the repository's `pyproject.toml`.
 
 ```bash
-python -m pip install -r requirements-task3.txt
-python measure_tem_thickness.py data/raw/TEM_nxs_files \
+uv sync
+uv run python thickness/measure_tem_thickness.py data/raw/TEM_nxs_files \
   --masks predictions/model_name \
   --output outputs/model_name/part3
 ```

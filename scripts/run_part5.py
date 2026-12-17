@@ -138,7 +138,7 @@ def main() -> None:
     )
     parser.add_argument("--out", default=str(OUT_DIR), help="Output folder (default: outputs/part5)")
     parser.add_argument("--thickness", type=Path, default=THICKNESS_PATH,
-                        help="Thickness table from scripts/run_thickness.py")
+                        help="thickness_quality.csv from thickness/measure_tem_thickness.py")
     parser.add_argument("--shape-only", action="store_true",
                         help="Cluster on shape only (waviness, bulges, branch points); no thickness")
     parser.add_argument("--exclude", default="",

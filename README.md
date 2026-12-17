@@ -92,13 +92,13 @@ We searched the literature with the [Valency](https://valency.io) MCP server ins
 These steps run on a normal computer, without a GPU. They work on the model masks, or on the organisers' masks if `--masks` is left out.
 
 ```bash
-uv run python scripts/run_thickness.py --masks outputs/masks --out outputs/thickness.csv
+uv run python thickness/measure_tem_thickness.py data/raw --masks outputs/masks --output outputs/part3
 uv run python scripts/run_part4.py --masks outputs/masks --out outputs/part4
-uv run python scripts/run_part5.py --stretches outputs/part4/stretches.csv --thickness outputs/thickness.csv \
+uv run python scripts/run_part5.py --stretches outputs/part4/stretches.csv --thickness outputs/part3/thickness_quality.csv \
     --exclude Os80_IIb_01,Os80_IIb_10,Os80_IIb_32,Os80_IIb_33 --out outputs/part5
 ```
 
-1. **Thickness** (Karol): the distance between the two edges of the membrane, read from the grey values of the image. The mask only says where to look. See [thickness/](thickness).
+1. **Thickness** (Karol): the distance between the two edges of the membrane, read from the grey values of the image. The mask only says where to look. It also saves images that show where each width was measured. See [thickness/README.md](thickness/README.md).
 2. **Gaps and irregularities** (Vismayashhree): candidate breaks, waviness, bulges and branch points.
 3. **Patterns** (Vismayashhree): groups of similar 1 µm stretches, and unusual stretches. Add `--shape-only` to leave thickness out.
 
