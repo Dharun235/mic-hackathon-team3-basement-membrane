@@ -3,7 +3,7 @@
 uv run python scripts/find_patterns.py --stretches results/stretches.csv --thickness results/thickness_quality.csv
 
 --stretches comes from scripts/measure_gaps.py and --thickness from thickness/measure_tem_thickness.py.
-Writes clusters.csv (the group of each stretch), pca.png (a map of the groups) and examples/.
+Writes clusters.csv (the group of each stretch), pca.png (a map of the groups) and examples/ (the stretch is outlined in yellow).
 """
 
 from __future__ import annotations
@@ -13,6 +13,7 @@ import re
 import sys
 from pathlib import Path
 
+import cv2
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
@@ -23,6 +24,9 @@ from bm.patterns import FEATURES, SHAPE_FEATURES, add_thickness_features, cluste
 
 THICKNESS_PATH = Path(__file__).resolve().parents[1] / "outputs" / "thickness" / "thickness_quality.csv"
 
+CROP_UM = 2.0  # width of the example pictures
+CROP_PX = 600
+MIN_EXAMPLE_NM = 500.0  # shorter stretches are hard to see in an example picture
 MIN_STRETCHES = 30  # fewer than this cannot be split into 3 to 5 groups
 OUT_DIR = Path(__file__).resolve().parents[1] / "outputs" / "patterns"
 IMAGE_PATH = "entry1/measurement/event1/image1/image_2d/real"
@@ -46,26 +50,26 @@ def _read_clean_image(nxs_folder: Path, image_name: str) -> np.ndarray | None:
         return f[IMAGE_PATH][()]
 
 
-def _save_crop(
-    img: np.ndarray,
-    row: float,
-    col: float,
-    pixel_size_nm: float,
-    path: Path,
-    crop_um: float = 2.0,
-) -> None:
-    """Save a ~crop_um wide crop centred on (row, col)."""
-    half_px = int(round(crop_um * 1000 / (2 * pixel_size_nm)))
-    r, c = int(round(row)), int(round(col))
-    r0 = max(0, r - half_px)
-    r1 = min(img.shape[0], r + half_px)
-    c0 = max(0, c - half_px)
-    c1 = min(img.shape[1], c + half_px)
-    crop = img[r0:r1, c0:c1]
-    if crop.size == 0:
-        return
+def _save_crop(img: np.ndarray, stretch: pd.Series, path: Path) -> None:
+    """Save a CROP_UM wide crop around *stretch*, with the stretch outlined in yellow."""
+    px = stretch["pixel_size_nm"]
+    half_px = round(CROP_UM * 1000 / (2 * px))
+    top = max(0, int(stretch["center_row"]) - half_px)
+    left = max(0, int(stretch["center_col"]) - half_px)
+    crop = img[top : int(stretch["center_row"]) + half_px, left : int(stretch["center_col"]) + half_px]
+    scale = CROP_PX / max(crop.shape)
+    picture = cv2.cvtColor(cv2.resize(crop, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA), cv2.COLOR_GRAY2BGR)
+
+    # Draw the stretch as a band that is a bit wider than the mask, and keep only the edge of the band.
+    points = np.array([p.split(",") for p in stretch["path"].split()], dtype=float)
+    points = np.round((points[:, ::-1] - (left, top)) * scale).astype(np.int32)
+    band = np.zeros(picture.shape[:2], dtype=np.uint8)
+    width = round(stretch["mask_width_mean_nm"] / px * scale) + 14
+    cv2.polylines(band, [points], isClosed=False, color=255, thickness=width)
+    contours, _ = cv2.findContours(band, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+    cv2.drawContours(picture, contours, -1, (0, 220, 255), 2)
     path.parent.mkdir(parents=True, exist_ok=True)
-    plt.imsave(str(path), crop, cmap="gray")
+    cv2.imwrite(str(path), picture)
 
 
 def save_pca_plot(df: pd.DataFrame, path: Path) -> None:
@@ -92,40 +96,44 @@ def save_pca_plot(df: pd.DataFrame, path: Path) -> None:
     plt.close(fig)
 
 
-def save_example_crops(
-    df: pd.DataFrame, nxs_folder: Path, out_dir: Path,
-) -> None:
-    """Save up to 3 crops per group and 6 unusual stretches."""
-    examples_dir = out_dir / "examples"
-    image_cache: dict[str, np.ndarray | None] = {}
-
-    def get_image(name: str) -> np.ndarray | None:
-        if name not in image_cache:
-            image_cache[name] = _read_clean_image(nxs_folder, name)
-        return image_cache[name]
-
-    for cid in sorted(df["cluster"].unique()):
-        members = df[df["cluster"] == cid].head(3)
-        for i, (_, row) in enumerate(members.iterrows()):
-            img = get_image(row["image"])
-            if img is None:
-                continue
-            _save_crop(
-                img, row["center_row"], row["center_col"],
-                row["pixel_size_nm"],
-                examples_dir / f"cluster{cid}_{i}.png",
-            )
-
-    outliers = df[df["outlier"]].head(6)
-    for i, (_, row) in enumerate(outliers.iterrows()):
-        img = get_image(row["image"])
-        if img is None:
-            continue
-        _save_crop(
-            img, row["center_row"], row["center_col"],
-            row["pixel_size_nm"],
-            examples_dir / f"outlier_{i}.png",
+def _pick_examples(members: pd.DataFrame, n: int, used: list[tuple[str, float, float]]) -> pd.DataFrame:
+    """Take the first *n* stretches from different images, none of them in a crop that is already in *used*."""
+    picked = []
+    images = set()
+    for index, row in members.iterrows():
+        half_px = CROP_UM * 1000 / (2 * row["pixel_size_nm"])
+        shown = any(
+            row["image"] == image and np.hypot(row["center_row"] - r, row["center_col"] - c) < half_px
+            for image, r, c in used
         )
+        if row["image"] in images or shown:
+            continue
+        picked.append(index)
+        images.add(row["image"])
+        used.append((row["image"], row["center_row"], row["center_col"]))
+        if len(picked) == n:
+            break
+    return members.loc[picked]
+
+
+def save_example_crops(df: pd.DataFrame, feats: list[str], nxs_folder: Path, out_dir: Path) -> None:
+    """Save crops of the 3 most typical stretches of each group and of 6 unusual ones."""
+    examples_dir = out_dir / "examples"
+    grouped = df[df["cluster"] >= 0]
+    scaled = (grouped[feats] - grouped[feats].mean()) / grouped[feats].std().replace(0, 1)
+    used: list[tuple[str, float, float]] = []
+    picks = []
+    long_enough = grouped[grouped["length_nm"] >= MIN_EXAMPLE_NM]
+    for cid, members in long_enough.groupby("cluster"):
+        # Most typical first: closest to the average of the group.
+        distance = ((scaled.loc[members.index] - scaled[grouped["cluster"] == cid].mean()) ** 2).sum(axis=1)
+        picks.append((f"cluster{int(cid)}", _pick_examples(members.loc[distance.sort_values().index], 3, used)))
+    picks.append(("outlier", _pick_examples(long_enough[long_enough["outlier"]], 6, used)))
+    for label, rows in picks:
+        for i, (_, row) in enumerate(rows.iterrows()):
+            img = _read_clean_image(nxs_folder, row["image"])
+            if img is not None:
+                _save_crop(img, row, examples_dir / f"{label}_{i}.jpg")
 
 
 def main() -> None:
@@ -220,8 +228,8 @@ def main() -> None:
 
     nxs_folder = Path(args.nxs_folder)
     if nxs_folder.exists():
-        save_example_crops(df, nxs_folder, out_dir)
-        n_examples = len(list((out_dir / "examples").glob("*.png")))
+        save_example_crops(df, feats, nxs_folder, out_dir)
+        n_examples = len(list((out_dir / "examples").glob("*.jpg")))
         print(f"Saved {n_examples} example crops to {out_dir / 'examples'}/")
     else:
         print(f"Skipping crops — {nxs_folder} not found")

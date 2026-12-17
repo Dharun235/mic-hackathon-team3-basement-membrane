@@ -91,12 +91,16 @@ On the 37 TEM images without an expert mask. Four of them (01, 10, 32, 33) are t
 | Candidate gaps | 87 (0.09 per µm) |
 | Groups of similar stretches | 5, and 54 unusual stretches |
 
-The two largest groups are straight stretches: thinner ones (about 58 nm, 398 stretches) and thicker ones (about 109 nm, 465). The smaller groups have many branches (114), bulges (76) or strong waviness (16). The groups overlap a lot (silhouette score 0.33, where 1 is fully separate), and whether they mean something biologically has not been checked.
+The two largest groups are straight stretches: thinner ones (group 0: about 58 nm, 398 stretches) and thicker ones (group 1: about 109 nm, 465). The smaller groups have bulges (group 3: 76) or many branches (group 4: 114). The groups overlap a lot (silhouette score 0.33, where 1 is fully separate), and whether they mean something biologically has not been checked.
+
+The "very wavy" group (group 2: 16) is partly a tracing artefact and not a finding. Five of its stretches are only a few pixels long, and in others the traced line turns back on itself at a branch although the membrane is straight.
+
+Example pictures of each group, with the stretch outlined in yellow, are in [results/patterns/examples/](results/patterns/examples).
 
 ### Limits
 
-- **Few test images.** There are only 3. We also used them once to choose between two trained models.
-- **Wrong marks.** The model sometimes marks collagen or cell outlines as membrane, and this affects the measurements too.
+- **Few test images.** There are only 3. We also used them once to choose between two trained models: adding expert corrections of 3 more images (24, 25, 42) to the training did not help (Dice 0.625 instead of 0.645), so we kept the first model.
+- **Wrong marks.** The model sometimes marks collagen or cell outlines as membrane, and this affects the measurements too. Our microscopist's rules for telling them apart are in [labels/NOTES_basement_membrane.md](labels/NOTES_basement_membrane.md).
 - **Gaps are candidates.** A gap can be membrane that was missed. Our microscopist checked the 22 gaps found in the organisers' own masks: 11 were real breaks, 4 were membrane that had not been drawn, and 7 were unclear ([labels/gap_labels.csv](labels/gap_labels.csv)).
 - **Repeated tissue.** Some of the 33 images show the same tissue, so part of the membrane is counted more than once. Images 15 and 18 also show tissue from training images.
 - **TEM only.** It does not work on SBF-SEM yet.

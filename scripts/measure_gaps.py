@@ -204,7 +204,7 @@ def main() -> None:
     stretch_fields = [
         "image", "pixel_size_nm", "length_nm", "waviness",
         "mask_width_mean_nm", "mask_width_cv", "n_bulges",
-        "n_branch_points", "center_row", "center_col",
+        "n_branch_points", "center_row", "center_col", "path",
     ]
     summary_fields = [
         "image", "pixel_size_nm", "membrane_length_um", "n_gaps",

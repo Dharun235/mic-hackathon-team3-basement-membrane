@@ -10,6 +10,7 @@ from skimage.morphology import skeletonize
 
 from bm.continuity import _endpoints, _fill_small_holes, _remove_spurs
 
+PATH_STEP_PX = 8  # the saved path keeps every 8th pixel
 MIN_BRANCH_NM = 200.0  # shorter side branches are artefacts of the centre line
 
 
@@ -165,6 +166,7 @@ def _measure_one_segment(
         "n_branch_points": n_branch,
         "center_row": float(pixels[mid][0]),
         "center_col": float(pixels[mid][1]),
+        "path": " ".join(f"{r},{c}" for r, c in [*pixels[:-1:PATH_STEP_PX], pixels[-1]]),
     }
 
 
@@ -189,7 +191,8 @@ def measure_segments(
     list of dict
         One dict per stretch with keys: ``length_nm``, ``waviness``,
         ``mask_width_mean_nm``, ``mask_width_cv``, ``n_bulges``,
-        ``n_branch_points``, ``center_row``, ``center_col``.
+        ``n_branch_points``, ``center_row``, ``center_col``, and ``path``
+        (points along the stretch as "row,col row,col ...").
     """
     max_hole_area_px = int(0.05e6 / pixel_size_nm**2)
     cleaned = _fill_small_holes(mask > 0, max_hole_area_px)
