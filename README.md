@@ -8,7 +8,7 @@ Give it an electron micrograph of lung tissue. It finds the basement membrane, t
 
 | Summary (PDF) | Video |
 |---|---|
-| _link to be added_ | _YouTube link to be added_ |
+| _link to be added_ | [Watch on YouTube](https://www.youtube.com/watch?v=z3mS2kASDW4) |
 
 ## Try it
 
