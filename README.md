@@ -58,11 +58,11 @@ uv run python src/predict.py  # saves outputs/masks/
 4. **Training:** all layers, 40 epochs of 100 steps, 8 tiles per step, AdamW, learning rate 1e-4, loss = Dice + cross-entropy + clDice.
 5. **Hardware:** one free Kaggle T4 GPU, about 40 minutes, then about 15 minutes to make the masks.
 
-The test images were never used in training or to choose a model.
+The test images were never used in training. They were used once to choose between two trained models (see below).
 
 ### Results
 
-Trained on 05, 11, 17, 26, 28 and 39. Scored once on the other three annotated TEM images:
+Trained on 05, 11, 17, 26, 28 and 39. Scored on the other three annotated TEM images:
 
 | Image | Dice | IoU | clDice | Membrane found | Marks that are right |
 |---|---|---|---|---|---|
@@ -72,6 +72,8 @@ Trained on 05, 11, 17, 26, 28 and 39. Scored once on the other three annotated T
 | **Mean** | **0.645** | **0.488** | **0.771** | **93%** | **69%** |
 
 The last two columns are measured along the centre line. Limits: only three test images, the model fails on SBF-SEM (Dice 0), and it is unreliable on zoomed-out TEM images (01, 10, 32, 33).
+
+**A second training round did not help.** Vismayashhree reviewed the model's masks, and we added the reviewed marks on 24, 25 and 42 to the training data (`--reviewed-masks`). The mean Dice on the same three test images fell from 0.645 to 0.625, and clDice from 0.771 to 0.765, so we kept the first model. The test images were therefore scored twice.
 
 ### How we used Valency
 
