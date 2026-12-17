@@ -73,6 +73,13 @@ Trained on 05, 11, 17, 26, 28 and 39. Scored once on the other three annotated T
 
 The last two columns are measured along the centre line. Limits: only three test images, the model fails on SBF-SEM (Dice 0), and it is unreliable on zoomed-out TEM images (01, 10, 32, 33).
 
+### How we used Valency
+
+We searched the literature with the [Valency](https://valency.io) MCP server inside Claude Code. It guided two decisions:
+
+1. **Which model to start from.** We searched for basement membrane segmentation in electron micrographs. The methods we found were for kidney ([example](https://pubmed.ncbi.nlm.nih.gov/31019546/)), and none were for lung. So we fine-tuned a kidney network instead of training from scratch.
+2. **What to try for SBF-SEM.** Our model fails there, so we searched for ways to learn shape instead of image texture. Two ideas fit: pre-training on synthetic tubes with random textures ([VessShape](https://arxiv.org/abs/2510.27646)) and randomising the look of the training images ([Ouyang et al.](https://arxiv.org/abs/2111.12525)). We have not tested either yet.
+
 ### Credits
 
 - Network and kidney weights: [FPW-DL](https://github.com/najafian-lab/fpw-dl-v1), MIT, Najafian Lab
