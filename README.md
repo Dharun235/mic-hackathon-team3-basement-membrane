@@ -102,8 +102,19 @@ Example pictures of each group, with the stretch outlined in yellow, are in [res
 - **Few test images.** There are only 3. We also used them once to choose between two trained models: adding expert corrections of 3 more images (24, 25, 42) to the training did not help (Dice 0.625 instead of 0.645), so we kept the first model.
 - **Wrong marks.** The model sometimes marks collagen or cell outlines as membrane, and this affects the measurements too. Our microscopist's rules for telling them apart are in [labels/NOTES_basement_membrane.md](labels/NOTES_basement_membrane.md).
 - **Gaps are candidates.** A gap can be membrane that was missed. Our microscopist checked the 22 gaps found in the organisers' own masks: 11 were real breaks, 4 were membrane that had not been drawn, and 7 were unclear ([labels/gap_labels.csv](labels/gap_labels.csv)).
+- **Thickness may be too low.** Our 78 nm is below [published averages for human lung](docs/valency.md#2-checking-the-thickness), and we do not know why yet.
 - **Repeated tissue.** Some of the 33 images show the same tissue, so part of the membrane is counted more than once. Images 15 and 18 also show tissue from training images.
 - **TEM only.** It does not work on SBF-SEM yet.
+
+## How we used Valency's Bond
+
+We searched the literature with [Valency](https://valency.io)'s Bond (MCP) through Claude Code. It shaped the project in three ways:
+
+- **It led us to our model.** Bond found methods for kidney membrane but none for lung. One of those papers pointed us to FPW-DL, the kidney network we built on. Trained on the same 6 images, it found 93% of the membrane, and a standard U-Net found 53%.
+- **It gave us a check on thickness.** Published averages for human lung are 121 to 164 nm, higher than our 78 nm. We would not have known this otherwise.
+- **It showed that gaps can be normal.** Healthy human lung has natural gaps in this membrane, so a gap is not automatically damage.
+
+The full story, with the papers and what is still untested: [docs/valency.md](docs/valency.md).
 
 ## Train it yourself
 
@@ -139,5 +150,5 @@ The split is set by `TRAIN` and `TEST` in [src/train.py](src/train.py).
 - **Data:** [lung electron micrographs](https://nomad.physik.hu-berlin.de/projects/NE1mfyAZTMGXYMzBg_bhCQ) by Sara Timm (Charité) and Christoph Koch (Humboldt University of Berlin), CC BY 4.0. The pictures in `images/` and `results/` are these images with our results drawn on them.
 - **Model:** [FPW-DL](https://github.com/najafian-lab/fpw-dl-v1) network and kidney weights, Najafian Lab, MIT.
 - **Training code:** partly adapted from [MembraneAI](https://github.com/roanenicki/membraneai-mic-hackathon3), roanenicki, MIT. See [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
-- **Literature search:** [Valency](https://valency.io). Our searches found basement membrane methods for kidney but none for lung, so we started from a kidney network.
-- **Code** was written with Claude Code. Expert labels and biological judgements were made by the microscopist on our team.
+- **Literature search:** [Valency](https://valency.io)'s Bond. See [how we used it](docs/valency.md).
+- **Code** was written with Claude Code. The expert masks came with the dataset. Biological judgements were made by the microscopist on our team.
