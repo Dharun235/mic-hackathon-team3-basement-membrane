@@ -1,6 +1,13 @@
 """From electron micrographs to basement-membrane masks and measurements, in one command.
 
 uv run python run.py examples --out my_results
+
+1. The trained model marks the membrane in each image. The result is a mask.
+2. thickness/measure_tem_thickness.py measures the thickness in the grey values of the image.
+3. scripts/measure_gaps.py finds gaps and irregularities in the mask.
+4. scripts/find_patterns.py groups similar stretches of membrane.
+
+README.md describes the files it writes.
 """
 
 import argparse
@@ -41,6 +48,7 @@ def find_images(inputs: list[Path]) -> list[Path]:
 
 
 def step(script: str, *args: object) -> None:
+    """Run one of the measuring scripts, and stop if it fails."""
     subprocess.run([sys.executable, str(ROOT / script), *map(str, args)], check=True, stdout=subprocess.DEVNULL)
 
 
@@ -79,12 +87,12 @@ def main() -> None:
     print("2/4 Measuring thickness", flush=True)
     step("thickness/measure_tem_thickness.py", folder, "--masks", masks, "--output", out, "--no-overlays")
     print("3/4 Finding gaps and irregularities", flush=True)
-    step("scripts/run_part4.py", folder, "--masks", masks, "--out", out)
+    step("scripts/measure_gaps.py", folder, "--masks", masks, "--out", out)
     print("4/4 Grouping similar stretches", flush=True)
-    step("scripts/run_part5.py", "--stretches", out / "stretches.csv", "--thickness", out / "thickness_quality.csv",
+    step("scripts/find_patterns.py", "--stretches", out / "stretches.csv", "--thickness", out / "thickness_quality.csv",
          "--nxs-folder", folder, "--exclude", ",".join(coarse), "--out", out / "patterns")
 
-    # One table with a row per image.
+    # One row per image. `coarse_sampling` marks positions with too few pixels across the membrane.
     summary = pd.read_csv(out / "summary.csv")
     points = pd.read_csv(out / "thickness_quality.csv")
     points = points[points["coarse_sampling"] == 0]
@@ -94,6 +102,7 @@ def main() -> None:
     (out / "thickness_per_position.csv").unlink()  # the same points are in thickness_quality.csv
     (out / "image_summary.csv").unlink()
 
+    # Totals over all images that are not too zoomed out.
     good = summary[~summary["too_zoomed_out"]]
     points = points[points["image"].isin(good["image"])]["thickness_nm"]
     length_um = good["membrane_length_um"].sum()

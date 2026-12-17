@@ -17,6 +17,7 @@ NX_MASK = 'entry1/measurement/event2/image1/image_2d'
 
 
 def axis_step_nm(axis):
+    """Pixel size in nm along one axis of a NeXus image."""
     units = axis.attrs.get('units', '')
     if isinstance(units, bytes):
         units = units.decode()
@@ -28,6 +29,7 @@ def axis_step_nm(axis):
 
 
 def load_input(path, pixel_nm, image_path):
+    """Return the mask, its pixel size in nm (row, column), the image if there is one, and where the image came from."""
     if path.suffix.lower() == '.nxs':
         with h5py.File(path) as file:
             group = file.get(NX_MASK)
@@ -61,6 +63,7 @@ def load_input(path, pixel_nm, image_path):
 
 
 def centerline_geometry(mask, spacing):
+    """Return the labelled pieces of the mask, its centre line, the length of each piece in nm, and the line ends."""
     labels, count = ndi.label(mask, np.ones((3, 3)))
     centerline = skeletonize(mask)
     p = np.pad(centerline, 1)
@@ -83,6 +86,7 @@ def centerline_geometry(mask, spacing):
 
 
 def endpoints_inside_image(endpoints, shape):
+    """True for line ends that are not on the image border."""
     return ((endpoints > 0) & (endpoints < np.array(shape) - 1)).all(axis=1)
 
 
@@ -228,6 +232,7 @@ def measure_traced_continuity(vertices, spacing, image_shape=None):
 
 
 def write_csv(path, header, rows):
+    """Write rows to a CSV file."""
     with path.open('w', newline='', encoding='utf-8') as handle:
         writer = csv.writer(handle)
         writer.writerow(header)

@@ -1,8 +1,9 @@
-"""Cluster membrane stretches, flag outliers, and save example crops.
+"""Group similar 1 um stretches of membrane, flag unusual ones, and save example pictures.
 
-Usage:
-    uv run python scripts/run_part5.py
-    uv run python scripts/run_part5.py --stretches outputs/part4/stretches.csv
+uv run python scripts/find_patterns.py --stretches results/stretches.csv --thickness results/thickness_quality.csv
+
+--stretches comes from scripts/measure_gaps.py and --thickness from thickness/measure_tem_thickness.py.
+Writes clusters.csv (the group of each stretch), pca.png (a map of the groups) and examples/.
 """
 
 from __future__ import annotations
@@ -20,10 +21,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from bm.patterns import FEATURES, SHAPE_FEATURES, add_thickness_features, cluster_stretches
 
-THICKNESS_PATH = Path(__file__).resolve().parents[1] / "outputs" / "part3" / "thickness_quality.csv"
+THICKNESS_PATH = Path(__file__).resolve().parents[1] / "outputs" / "thickness" / "thickness_quality.csv"
 
 MIN_STRETCHES = 30  # fewer than this cannot be split into 3 to 5 groups
-OUT_DIR = Path(__file__).resolve().parents[1] / "outputs" / "part5"
+OUT_DIR = Path(__file__).resolve().parents[1] / "outputs" / "patterns"
 IMAGE_PATH = "entry1/measurement/event1/image1/image_2d/real"
 
 
@@ -68,6 +69,7 @@ def _save_crop(
 
 
 def save_pca_plot(df: pd.DataFrame, path: Path) -> None:
+    """Plot all stretches in two dimensions, coloured by group."""
     path.parent.mkdir(parents=True, exist_ok=True)
     fig, ax = plt.subplots(figsize=(7, 5))
     for cid in sorted(df["cluster"].unique()):
@@ -93,6 +95,7 @@ def save_pca_plot(df: pd.DataFrame, path: Path) -> None:
 def save_example_crops(
     df: pd.DataFrame, nxs_folder: Path, out_dir: Path,
 ) -> None:
+    """Save up to 3 crops per group and 6 unusual stretches."""
     examples_dir = out_dir / "examples"
     image_cache: dict[str, np.ndarray | None] = {}
 
@@ -129,15 +132,15 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--stretches",
-        default="outputs/part4/stretches.csv",
-        help="Path to stretches.csv from Part 4",
+        default="outputs/gaps/stretches.csv",
+        help="Path to stretches.csv from scripts/measure_gaps.py",
     )
     parser.add_argument(
         "--nxs-folder",
         default="data/raw/TEM_nxs_files",
         help="Folder with clean .nxs TEM files for crops",
     )
-    parser.add_argument("--out", default=str(OUT_DIR), help="Output folder (default: outputs/part5)")
+    parser.add_argument("--out", default=str(OUT_DIR), help="Output folder (default: outputs/patterns)")
     parser.add_argument("--thickness", type=Path, default=THICKNESS_PATH,
                         help="thickness_quality.csv from thickness/measure_tem_thickness.py")
     parser.add_argument("--shape-only", action="store_true",

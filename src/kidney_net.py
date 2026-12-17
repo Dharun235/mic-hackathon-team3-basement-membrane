@@ -19,6 +19,7 @@ MEAN, STD = 115.83621215820312, 42.81252670288086
 
 
 def inbound(layer: dict) -> list[str]:
+    """Names of the layers that feed into `layer`."""
     return [n[0] for n in layer["inbound_nodes"][0]] if layer["inbound_nodes"] else []
 
 

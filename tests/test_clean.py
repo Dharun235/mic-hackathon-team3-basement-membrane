@@ -1,3 +1,5 @@
+"""Test that only short pieces are removed."""
+
 import numpy as np
 
 from clean import remove_specks

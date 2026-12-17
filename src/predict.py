@@ -23,7 +23,7 @@ from train import PIXEL_SIZE_NM, TEST, TILE_PX
 
 ROOT = Path(__file__).resolve().parents[1]
 MODEL_PATH = ROOT / "models" / "membrane.pt"
-OVERLAY_PX = 1024
+OVERLAY_PX = 1024  # width and height of the saved pictures
 
 
 def tile_starts(length: int) -> list[int]:
@@ -33,7 +33,10 @@ def tile_starts(length: int) -> list[int]:
 
 @torch.no_grad()
 def predict(model: KidneyNet, image: np.ndarray, pixel_size_nm: float) -> np.ndarray:
-    """Return the membrane mask on the pixel grid of `image`."""
+    """Return the membrane mask on the pixel grid of `image`.
+
+    The image is resampled to the pixel size used in training, predicted in overlapping tiles, and resampled back.
+    """
     resampled = normalize(rescale(image, pixel_size_nm / PIXEL_SIZE_NM))
     height, width = resampled.shape
     resampled = np.pad(resampled, [(0, max(0, TILE_PX - n)) for n in resampled.shape], mode="reflect")
@@ -53,6 +56,7 @@ def predict(model: KidneyNet, image: np.ndarray, pixel_size_nm: float) -> np.nda
 
 
 def load_model(path: Path = MODEL_PATH, device: str = "cuda") -> KidneyNet:
+    """Load a trained model, ready to predict."""
     model = KidneyNet()
     model.load_state_dict(torch.load(path, map_location="cpu", weights_only=True))
     return model.to(device).eval()

@@ -1,6 +1,6 @@
-"""Fine-tune the kidney basement-membrane network on 6 annotated lung TEM images.
+"""Train the kidney basement-membrane network further on the 6 lung TEM images in TRAIN.
 
-python src/train.py  saves outputs/model.pt
+uv run python src/train.py  saves outputs/model.pt
 
 The tile sampling and training loop are adapted from
 https://github.com/roanenicki/membraneai-mic-hackathon3 (MIT, Copyright (c) 2026 roanenicki)
@@ -18,15 +18,16 @@ from data import RAW_DIR, clean_paths, load_image, load_mask, mask_paths, rescal
 from kidney_net import KIDNEY_DIR, KidneyNet, normalize
 from losses import membrane_loss
 
-# 05, 11 and 17 show the same tissue, so they stay on the same side of the split.
+# Our split of the 9 TEM images that have an expert mask. The dataset has no split of its own.
+# 05, 11 and 17 show the same tissue at different zooms, so they must be on the same side.
 TRAIN = [f"Os80_IIb_{n}" for n in ("05", "11", "17", "26", "28", "39")]
-TEST = [f"Os80_IIb_{n}" for n in ("38", "44", "46")]
+TEST = [f"Os80_IIb_{n}" for n in ("38", "44", "46")]  # only used by predict.py, for scoring
 PIXEL_SIZE_NM = 8.0  # every image is resampled to this
 COARSEST_NM = 26.0  # the most zoomed-out image in the dataset
 TILE_PX = 512
 BATCH_SIZE = 8
 LEARNING_RATE = 1e-4
-EPOCHS_WITHOUT_CLDICE = 3
+EPOCHS_WITHOUT_CLDICE = 3  # the centre lines are only useful once the model finds some membrane
 SEED = 0
 MODEL_PATH = Path(__file__).resolve().parents[1] / "outputs" / "model.pt"
 
@@ -94,7 +95,7 @@ def main() -> None:
     args = parser.parse_args()
 
     images, masks = clean_paths("TEM", args.raw_dir), mask_paths("TEM", args.raw_dir)
-    assert set(masks) == {*TRAIN, *TEST}
+    assert set(masks) == {*TRAIN, *TEST}, "every image with an expert mask must be in the split"
     pairs = [load_pair(images[name], masks[name]) for name in TRAIN]
 
     torch.manual_seed(SEED)

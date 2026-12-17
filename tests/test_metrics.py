@@ -1,3 +1,5 @@
+"""Test the scores on small masks with known answers."""
+
 import numpy as np
 import pytest
 

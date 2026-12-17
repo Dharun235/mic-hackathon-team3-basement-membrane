@@ -1,9 +1,11 @@
-"""Run gap and irregularity analysis on TEM basement-membrane masks.
+"""Find gaps and measure irregularities in basement-membrane masks.
 
-Usage:
-    uv run python scripts/run_part4.py
-    uv run python scripts/run_part4.py --masks predictions/
-    uv run python scripts/run_part4.py data/raw/TEM_nxs_files
+uv run python scripts/measure_gaps.py data/raw/TEM_nxs_files --masks results/masks --out outputs/gaps
+
+Without --masks, the expert masks of the dataset are measured. Writes:
+gaps.csv       one row per candidate gap
+stretches.csv  one row per 1 um stretch of membrane: waviness, mask width, bulges, branch points
+summary.csv    one row per image
 """
 
 from __future__ import annotations
@@ -20,7 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from bm.continuity import find_gaps
 from bm.irregularity import measure_segments
 
-OUT_DIR = Path(__file__).resolve().parents[1] / "outputs" / "part4"
+OUT_DIR = Path(__file__).resolve().parents[1] / "outputs" / "gaps"
 
 MASK_PATH = "entry1/measurement/event2/image1/image_2d/real"
 AXIS_PATH = "entry1/measurement/event2/image1/image_2d/axis_i"
@@ -92,6 +94,7 @@ def read_external_mask(
 
 
 def write_csv(path: Path, rows: list[dict], fieldnames: list[str]) -> None:
+    """Write *rows* to *path* as a CSV file."""
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=fieldnames)
@@ -159,7 +162,7 @@ def main() -> None:
     parser.add_argument(
         "--out",
         default=str(OUT_DIR),
-        help="Output folder (default: outputs/part4)",
+        help="Output folder (default: outputs/gaps)",
     )
     args = parser.parse_args()
 

@@ -1,4 +1,13 @@
-"""Estimate local TEM band thickness on aligned original micrographs."""
+"""Measure the thickness of the membrane in the grey values of the TEM images.
+
+uv run python thickness/measure_tem_thickness.py data/raw --masks results/masks --output outputs/thickness
+
+The mask only gives the centre line. At each position on it, the two edges are searched in the image, at right angles
+to the line. Positions near junctions or with weak edges are skipped. Without --masks, the expert masks are used.
+
+thickness_quality.csv has one row per measured position. `coarse_sampling` is 1 where there are too few pixels for a
+reliable width (10 nm per pixel or more, or a width below 3 pixels). skipped_images.csv lists images not measured.
+"""
 
 import argparse
 from collections import Counter
@@ -163,6 +172,7 @@ def load_prediction(prediction, clean_nxs):
 
 
 def measure_image(annotation, raw_path=None, clean_nxs=None):
+    """Measure one image. Returns the rows for the table and the edges for the overlay."""
     if clean_nxs is None:
         mask, spacing, preview, _ = load_input(annotation, None, None)
     else:
@@ -214,6 +224,7 @@ def measure_image(annotation, raw_path=None, clean_nxs=None):
 
 
 def save_overlay(path, original, edges):
+    """Save the image with a line across the membrane at sampled positions."""
     overlay = Image.fromarray(original).convert('RGB')
     drawing = ImageDraw.Draw(overlay)
     for points, bulge in edges:

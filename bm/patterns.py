@@ -29,7 +29,7 @@ def add_thickness_features(
     radius_nm: float = 500.0,
     min_points: int = 5,
 ) -> pd.DataFrame:
-    """Join Karol's thickness measurements to each 1 um stretch.
+    """Join the thickness measurements to each 1 um stretch.
 
     For each stretch, find thickness points from the same image within
     *radius_nm* of the stretch centre (excluding coarse_sampling rows),

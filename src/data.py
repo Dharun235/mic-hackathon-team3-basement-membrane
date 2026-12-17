@@ -1,4 +1,9 @@
-"""Load lung EM images, basal-lamina masks and pixel sizes from the NeXus files."""
+"""Load the images, expert masks and pixel sizes from the dataset's NeXus files.
+
+Each image has a clean file (<image>.nxs). Images with an expert mask have a second file (<image>_Basal*.nxs).
+The expert's marking is also visible in the image inside that second file. A model could learn to find the marking
+instead of the membrane, so the image is always read from the clean file and only the mask from the second one.
+"""
 
 from pathlib import Path
 
@@ -30,7 +35,7 @@ def _read(path: Path, event: int) -> np.ndarray:
 
 def load_image(path: Path) -> tuple[np.ndarray, float]:
     """Return (image in [0, 1], pixel_size_nm) from a clean file."""
-    assert "_Basal" not in path.stem, "annotated files have the mask tint burned in"
+    assert "_Basal" not in path.stem, "read the image from the clean file"
     with h5py.File(path, "r") as h:
         axis = h["entry1/measurement/event1/image1/image_2d/axis_i"]
         unit = axis.attrs["units"]

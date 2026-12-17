@@ -4,7 +4,7 @@ import numpy as np
 from scipy import ndimage as ndi
 from skimage.morphology import skeletonize
 
-MIN_LENGTH_NM = 300.0
+MIN_LENGTH_NM = 300.0  # shorter pieces are more likely noise than membrane
 
 
 def remove_specks(mask: np.ndarray, pixel_size_nm: float) -> np.ndarray:

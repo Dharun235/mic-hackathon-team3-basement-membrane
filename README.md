@@ -12,7 +12,7 @@ Give it an electron micrograph of lung tissue. It finds the basement membrane, t
 
 ## Try it
 
-You need [uv](https://docs.astral.sh/uv/). The trained model and two example images are included. A GPU is faster but not required.
+You need [uv](https://docs.astral.sh/uv/). The trained model and two example images are included: 44 is one of the test images, and 21 has no expert mask. A GPU is faster but not required.
 
 ```bash
 git clone https://github.com/Dharun235/mic-hackathon-team3-basement-membrane.git
@@ -20,7 +20,7 @@ cd mic-hackathon-team3-basement-membrane
 uv run python run.py examples --out my_results
 ```
 
-**Input:** TEM images as `.nxs` files, or a folder of them. The pixel size is read from each file.
+**Input:** TEM images as `.nxs` files (the dataset's format), or a folder of them. The pixel size is read from each file. In a folder, images that already have an expert mask are skipped.
 
 **Output:**
 
@@ -35,16 +35,37 @@ uv run python run.py examples --out my_results
 
 ## How it works
 
-1. **Find the membrane.** A network trained on kidney basement membrane ([FPW-DL](https://github.com/najafian-lab/fpw-dl-v1)) was fine-tuned on 6 lung TEM images with expert masks.
-2. **Thickness.** The mask shows where to look. The width is measured between the two edges in the grey values of the image.
-3. **Gaps and irregularities.** The centre line of the membrane is followed to find breaks, waviness, bulges and branches.
-4. **Patterns.** Similar 1 µm stretches are grouped, and unusual ones are flagged.
+1. **Find the membrane.** We started from a network trained on kidney basement membrane ([FPW-DL](https://github.com/najafian-lab/fpw-dl-v1)) and trained it further on lung images. It marks every pixel that it takes for membrane. The result is called a mask.
+2. **Measure thickness.** The mask shows where to look. The width is measured between the two edges in the grey values of the image.
+3. **Find gaps and irregularities.** The centre line of the mask is followed to find breaks, waviness, bulges and branches.
+4. **Group patterns.** Similar 1 µm stretches of membrane are grouped, and unusual ones are flagged.
+
+Only step 1 is trained. Steps 2 to 4 are fixed calculations.
+
+## Which data we used for what
+
+The [challenge dataset](https://nomad.physik.hu-berlin.de/projects/NE1mfyAZTMGXYMzBg_bhCQ) has 46 TEM images and 7 SBF-SEM slices. Experts marked the membrane by hand in 9 of the TEM images and 1 of the slices. It has no train and test split, so we made this one:
+
+| Used for | Images | Expert mask |
+|---|---|---|
+| **Training** | 6 TEM: 05, 11, 17, 26, 28, 39 | Yes, used to teach the model |
+| **Testing** | 3 TEM: 38, 44, 46 | Yes, used to score the model, never to train it |
+| **Measuring** | The other 37 TEM | No. The model made these masks |
+| **Extra test** | 1 SBF-SEM slice: 0031 | Yes. The model found none of the membrane |
+| Not used | The other 6 SBF-SEM slices | No |
+
+A number such as 05 means the file `Os80_IIb_05.nxs`.
+
+- **No shared tissue.** 05, 11 and 17 show the same tissue at different zooms, so all three are in training. We found no tissue that appears in both training and test images.
+- **No hidden hints.** In the annotated files (`*_Basal*.nxs`), the expert's marking is also visible in the image itself. We take only the mask from them, and the image from the clean file.
 
 ## Results
 
 All result files are in [results/](results).
 
-**Finding the membrane,** on 3 test images that were not used for training:
+### How well it finds the membrane
+
+Scores on the 3 test images, compared with the expert masks:
 
 | Image | Dice | IoU | clDice | Membrane found | Marks that are right |
 |---|---|---|---|---|---|
@@ -53,42 +74,53 @@ All result files are in [results/](results).
 | 46 | 0.691 | 0.528 | 0.809 | 88% | 75% |
 | **Mean** | **0.645** | **0.488** | **0.771** | **93%** | **69%** |
 
+Dice and IoU compare the areas, and clDice compares the centre lines (1 is perfect). "Membrane found" is the share of the expert's line that the model marked. "Marks that are right" is the share of the model's line that the expert also marked.
+
 ![Model in red, expert in green](images/test.jpg)
 
-**Measurements** on the images without an expert mask:
+*Red: model. Green: outline of the expert mask.*
 
-| | |
+### What it measured
+
+On the 37 TEM images without an expert mask. Four of them (01, 10, 32, 33) are too zoomed out to be reliable, so these totals cover 33:
+
+| Measure | Result |
 |---|---|
-| Images | 33 (4 more are too zoomed out) |
 | Membrane measured | 967 µm |
 | Typical thickness | 78 nm (the middle half is 39 to 118 nm) |
 | Candidate gaps | 87 (0.09 per µm) |
 | Groups of similar stretches | 5, and 54 unusual stretches |
 
-**Limits**
+The two largest groups are straight stretches: thinner ones (about 58 nm, 398 stretches) and thicker ones (about 109 nm, 465). The smaller groups have many branches (114), bulges (76) or strong waviness (16). The groups overlap a lot (silhouette score 0.33, where 1 is fully separate), and whether they mean something biologically has not been checked.
 
-- There are only 3 test images. They were also used once to choose between two trained models.
-- The model sometimes marks collagen or cell outlines as membrane.
-- A gap can be membrane that the model missed, so every gap is a candidate for an expert to check.
-- Images more zoomed out than 15 nm per pixel are unreliable and are left out of the totals.
-- It works on TEM images. It does not work on SBF-SEM images yet.
+### Limits
+
+- **Few test images.** There are only 3. We also used them once to choose between two trained models.
+- **Wrong marks.** The model sometimes marks collagen or cell outlines as membrane, and this affects the measurements too.
+- **Gaps are candidates.** A gap can be membrane that was missed. Our microscopist checked the 22 gaps found in the organisers' own masks: 11 were real breaks, 4 were membrane that had not been drawn, and 7 were unclear ([labels/gap_labels.csv](labels/gap_labels.csv)).
+- **Repeated tissue.** Some of the 33 images show the same tissue, so part of the membrane is counted more than once. Images 15 and 18 also show tissue from training images.
+- **TEM only.** It does not work on SBF-SEM yet.
 
 ## Train it yourself
 
 Training needs an NVIDIA GPU. It took about 40 minutes on a free Kaggle T4.
 
 ```bash
-uv run python scripts/download_data.py    # the full dataset, about 760 MB, into data/raw/
+# 1. Download the full dataset (about 760 MB) and the kidney weights
+uv run python scripts/download_data.py
 curl -L -o models/kidney/weights.h5 https://raw.githubusercontent.com/najafian-lab/fpw-dl-v1/main/model/weights.h5
-uv run python src/train.py                # saves outputs/model.pt
-uv run python src/predict.py --model outputs/model.pt --out-dir outputs/test   # scores it on the 3 test images
+
+# 2. Train on the 6 training images. Saves outputs/model.pt
+uv run python src/train.py
+
+# 3. Score it on the 3 test images
+uv run python src/predict.py --model outputs/model.pt --out-dir outputs/test
+
+# 4. Measure the 37 images without an expert mask
+uv run python run.py data/raw/TEM_nxs_files --model outputs/model.pt --out outputs/measured
 ```
 
-To use your new model, add `--model outputs/model.pt` to `run.py`.
-
-## Data
-
-[Lung electron micrographs from the challenge](https://nomad.physik.hu-berlin.de/projects/NE1mfyAZTMGXYMzBg_bhCQ) by Sara Timm (Charité) and Christoph Koch (Humboldt University of Berlin), CC BY 4.0. The images in `examples/`, `images/` and `results/` come from it. Those in `images/` and `results/` were changed by adding our results.
+The split is set by `TRAIN` and `TEST` in [src/train.py](src/train.py).
 
 ## Contributors
 
@@ -96,11 +128,12 @@ To use your new model, add `--model outputs/model.pt` to `run.py`.
 |---|---|
 | **Dharunkumar Senthilkumar** ([@Dharun235](https://github.com/Dharun235)) | Finding the membrane: detection and segmentation |
 | **Karol Murgrabia** ([@karolus876](https://github.com/karolus876)) | Thickness |
-| **Vismayashhree (Dr Dhanashree)** ([@VismayaShhree](https://github.com/VismayaShhree)) | Gaps, irregularities and patterns, and expert checks ([labels/](labels)) |
+| **Vismayashhree (Dr Dhanashree)** ([@VismayaShhree](https://github.com/VismayaShhree)) | Gaps, irregularities and patterns, and expert checks |
 
 ## Credits
 
+- **Data:** [lung electron micrographs](https://nomad.physik.hu-berlin.de/projects/NE1mfyAZTMGXYMzBg_bhCQ) by Sara Timm (Charité) and Christoph Koch (Humboldt University of Berlin), CC BY 4.0. The pictures in `images/` and `results/` are these images with our results drawn on them.
 - **Model:** [FPW-DL](https://github.com/najafian-lab/fpw-dl-v1) network and kidney weights, Najafian Lab, MIT.
 - **Training code:** partly adapted from [MembraneAI](https://github.com/roanenicki/membraneai-mic-hackathon3), roanenicki, MIT. See [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
-- **Literature search:** [Valency](https://valency.io). Our searches found basement membrane methods for kidney but none for lung, so we started from a kidney network. They also pointed to ideas for SBF-SEM, such as [shape-based training](https://arxiv.org/abs/2510.27646) and [making TEM images look like SEM](https://arxiv.org/abs/2412.02858).
+- **Literature search:** [Valency](https://valency.io). Our searches found basement membrane methods for kidney but none for lung, so we started from a kidney network.
 - **Code** was written with Claude Code. Expert labels and biological judgements were made by the microscopist on our team.
