@@ -20,8 +20,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from bm.patterns import FEATURES, SHAPE_FEATURES, add_thickness_features, cluster_stretches
 
-THICKNESS_PATH = Path(__file__).resolve().parents[1] / "data" / "karol_thickness.csv"
+THICKNESS_PATH = Path(__file__).resolve().parents[1] / "outputs" / "part3" / "thickness_quality.csv"
 
+MIN_STRETCHES = 30  # fewer than this cannot be split into 3 to 5 groups
 OUT_DIR = Path(__file__).resolve().parents[1] / "outputs" / "part5"
 IMAGE_PATH = "entry1/measurement/event1/image1/image_2d/real"
 
@@ -160,6 +161,11 @@ def main() -> None:
         df = add_thickness_features(df, args.thickness)
         n_with = df["thickness_median_nm"].notna().sum()
         print(f"Thickness joined: {n_with}/{len(df)} stretches have >= 5 nearby points")
+
+    n_usable = int(df[feats].notna().all(axis=1).sum())
+    if n_usable < MIN_STRETCHES:
+        print(f"Only {n_usable} stretches, too few to group (needs {MIN_STRETCHES})")
+        return
 
     df, pca, scaler, best_k, scores = cluster_stretches(df, features=feats)
 

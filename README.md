@@ -1,68 +1,50 @@
 # Basement Membrane Segmentation and Quantification
 
-Team 3, ML in Microscopy Hackathon 2026.
+Give it an electron micrograph of lung tissue. It finds the basement membrane, then measures its thickness, gaps and irregularities.
 
-**Team:** Dharunkumar Senthilkumar, Karol Murgrabia, Vismayashhree (Dr Dhanashree)
+![From image to measurements](images/pipeline.gif)
 
-## Challenge description
+**Team 3, Challenge 1.11, ML for Microscopy Hackathon 2026**
 
-> **1.11. AI-Powered Basement Membrane Segmentation and Quantification** (Sara Timm, Charité; Christoph Koch, Humboldt University of Berlin)
->
-> Develop a proof of concept for the automated segmentation of basement membranes in electron micrographs of human lung tissue, and for their morphological analysis. Beyond the segmentation we are particularly interested in quantifying structural features: **thickness, continuity, local interruptions and irregularities**.
->
-> The goal is to develop an AI model that can:
->
-> 1. reliably detect basement membranes,
-> 2. segment them at pixel level,
-> 3. quantify their thickness and continuity,
-> 4. identify interruptions and structural irregularities, and
-> 5. potentially discover previously unrecognised morphological patterns.
->
-> **The central question:** can artificial intelligence learn not only to recognise basement membranes, but also to quantify their structural changes automatically and reveal new morphological patterns across different organs?
->
-> **Input:** conventional transmission electron microscopy (TEM) images and three-dimensional serial block-face scanning electron microscopy (SBF-SEM) data of biological tissue, starting with human lung tissue.
->
-> **Expected output:** automated segmentation of basement membranes and a quantitative analysis of their thickness, continuity and morphological features, potentially revealing patterns that have not been recognised before.
->
-> **You do not need a background in biology or histology to take part.** The essential point is that the basement membrane is a thin, anatomically defined structure that can be identified in electron micrographs by its **location, shape and electron density**.
+| Summary (PDF) | Video |
+|---|---|
+| _link to be added_ | _YouTube link to be added_ |
 
-- **Dataset and biological background:** [NOMAD project](https://nomad.physik.hu-berlin.de/projects/NE1mfyAZTMGXYMzBg_bhCQ)
-- **Contacts:** Sara Timm (sara.timm@charite.de), Christoph Koch (christoph.koch@hu-berlin.de)
+## Try it
 
-## Get the data
+You need [uv](https://docs.astral.sh/uv/). The trained model and two example images are included. A GPU is faster but not required.
 
 ```bash
-python3 scripts/download_data.py
+git clone https://github.com/Dharun235/mic-hackathon-team3-basement-membrane.git
+cd mic-hackathon-team3-basement-membrane
+uv run python run.py examples --out my_results
 ```
 
-This downloads about 760 MB from [NOMAD](https://nomad.physik.hu-berlin.de/projects/NE1mfyAZTMGXYMzBg_bhCQ) into `data/raw/`. The data is CC BY 4.0 and is not committed to git. Start with `data/raw/example_basallamina_v1.ipynb`.
+**Input:** TEM images as `.nxs` files, or a folder of them. The pixel size is read from each file.
 
-## Segment
+**Output:**
 
-A network trained on kidney basement membrane ([FPW-DL](https://github.com/najafian-lab/fpw-dl-v1)) is fine-tuned on 6 annotated lung TEM images. Every image is first resampled to 8 nm per pixel using its own pixel size. An NVIDIA GPU is needed.
+| File | What is in it |
+|---|---|
+| `overview.json` | The main numbers for all images together |
+| `summary.csv` | One row per image: membrane length, thickness, gaps, waviness, bulges, branch points |
+| `masks/`, `overlays/` | The membrane as a mask, and drawn in red on the image |
+| `thickness_quality.csv` | Thickness in nm at each measured position |
+| `gaps.csv`, `stretches.csv` | Each candidate gap, and the shape of each 1 µm stretch |
+| `patterns/` | Groups of similar stretches, and unusual ones. Needs at least 30 stretches |
 
-```bash
-uv sync
-curl -L --create-dirs --output-dir data/kidney --remote-name-all https://raw.githubusercontent.com/najafian-lab/fpw-dl-v1/main/model/{weights.h5,model.json}
-uv run python src/train.py    # saves outputs/model.pt
-uv run python src/predict.py  # saves outputs/masks/
-```
+## How it works
 
-`outputs/masks/` gets one boolean `<image>.npy` for each image without an expert mask, on the same pixel grid as `<image>.nxs`. A break in a mask is not always a real gap, because the model can miss membrane.
+1. **Find the membrane.** A network trained on kidney basement membrane ([FPW-DL](https://github.com/najafian-lab/fpw-dl-v1)) was fine-tuned on 6 lung TEM images with expert masks.
+2. **Thickness.** The mask shows where to look. The width is measured between the two edges in the grey values of the image.
+3. **Gaps and irregularities.** The centre line of the membrane is followed to find breaks, waviness, bulges and branches.
+4. **Patterns.** Similar 1 µm stretches are grouped, and unusual ones are flagged.
 
-### How it was trained
+## Results
 
-1. **Start:** the FPW-DL network with its published kidney weights.
-2. **Data:** 6 lung TEM images (05, 11, 17, 26, 28, 39) with the expert masks used as drawn, resampled to 8 nm per pixel.
-3. **Input:** random 512 × 512 tiles, 70% placed on membrane, with flips, rotations, zoom, blur, noise and contrast changes.
-4. **Training:** all layers, 40 epochs of 100 steps, 8 tiles per step, AdamW, learning rate 1e-4, loss = Dice + cross-entropy + clDice.
-5. **Hardware:** one free Kaggle T4 GPU, about 40 minutes, then about 15 minutes to make the masks.
+All result files are in [results/](results).
 
-The test images were never used in training. They were used once to choose between two trained models (see below).
-
-### Results
-
-Trained on 05, 11, 17, 26, 28 and 39. Scored on the other three annotated TEM images:
+**Finding the membrane,** on 3 test images that were not used for training:
 
 | Image | Dice | IoU | clDice | Membrane found | Marks that are right |
 |---|---|---|---|---|---|
@@ -71,52 +53,54 @@ Trained on 05, 11, 17, 26, 28 and 39. Scored on the other three annotated TEM im
 | 46 | 0.691 | 0.528 | 0.809 | 88% | 75% |
 | **Mean** | **0.645** | **0.488** | **0.771** | **93%** | **69%** |
 
-The last two columns are measured along the centre line. Limits: only three test images, the model fails on SBF-SEM (Dice 0), and it is unreliable on zoomed-out TEM images (01, 10, 32, 33).
+![Model in red, expert in green](images/test.jpg)
 
-**A second training round did not help.** Vismayashhree reviewed the model's masks, and we added the reviewed marks on 24, 25 and 42 to the training data (`--reviewed-masks`). The mean Dice on the same three test images fell from 0.645 to 0.625, and clDice from 0.771 to 0.765, so we kept the first model. The test images were therefore scored twice.
+**Measurements** on the images without an expert mask:
 
-### How we used Valency
+| | |
+|---|---|
+| Images | 33 (4 more are too zoomed out) |
+| Membrane measured | 967 µm |
+| Typical thickness | 78 nm (the middle half is 39 to 118 nm) |
+| Candidate gaps | 87 (0.09 per µm) |
+| Groups of similar stretches | 5, and 54 unusual stretches |
 
-We searched the literature with the [Valency](https://valency.io) MCP server inside Claude Code. It guided two decisions:
+**Limits**
 
-1. **Which model to start from.** We searched for basement membrane segmentation in electron micrographs. The methods we found were for kidney ([example](https://pubmed.ncbi.nlm.nih.gov/31019546/)), and none were for lung. So we fine-tuned a kidney network instead of training from scratch.
-2. **What to try for SBF-SEM.** Our model fails there, so we searched for ways to learn shape instead of image texture. Two ideas fit: pre-training on synthetic tubes with random textures ([VessShape](https://arxiv.org/abs/2510.27646)) and randomising the look of the training images ([Ouyang et al.](https://arxiv.org/abs/2111.12525)). We have not tested either yet.
+- There are only 3 test images. They were also used once to choose between two trained models.
+- The model sometimes marks collagen or cell outlines as membrane.
+- A gap can be membrane that the model missed, so every gap is a candidate for an expert to check.
+- Images more zoomed out than 15 nm per pixel are unreliable and are left out of the totals.
+- It works on TEM images. It does not work on SBF-SEM images yet.
 
-### Credits
+## Train it yourself
 
-- Network and kidney weights: [FPW-DL](https://github.com/najafian-lab/fpw-dl-v1), MIT, Najafian Lab
-- Loss, tile sampling and training loop: adapted from [MembraneAI](https://github.com/roanenicki/membraneai-mic-hackathon3), MIT, roanenicki
-
-## Measure
-
-These steps run on a normal computer, without a GPU. They work on the model masks, or on the organisers' masks if `--masks` is left out.
-
-```bash
-uv run python thickness/measure_tem_thickness.py data/raw --masks outputs/masks --output outputs/part3
-uv run python scripts/run_part4.py --masks outputs/masks --out outputs/part4
-uv run python scripts/run_part5.py --stretches outputs/part4/stretches.csv --thickness outputs/part3/thickness_quality.csv \
-    --exclude Os80_IIb_01,Os80_IIb_10,Os80_IIb_32,Os80_IIb_33 --out outputs/part5
-```
-
-1. **Thickness** (Karol): the distance between the two edges of the membrane, read from the grey values of the image. The mask only says where to look. It also saves images that show where each width was measured. See [thickness/README.md](thickness/README.md).
-2. **Gaps and irregularities** (Vismayashhree): candidate breaks, waviness, bulges and branch points.
-3. **Patterns** (Vismayashhree): groups of similar 1 µm stretches, and unusual stretches. Add `--shape-only` to leave thickness out.
-
-The four excluded images are too zoomed out. Details, results and the expert review of the masks are in [docs/PARTS_4_5.md](docs/PARTS_4_5.md).
-
-## Contribute
-
-The segmentation code is on `membrane-seg`. Work there, then open a pull request to bring it into `main`, which is protected:
+Training needs an NVIDIA GPU. It took about 40 minutes on a free Kaggle T4.
 
 ```bash
-git switch membrane-seg && git pull
-# edit and commit
-git push
-gh pr create --base main --head membrane-seg
+uv run python scripts/download_data.py    # the full dataset, about 760 MB, into data/raw/
+curl -L -o models/kidney/weights.h5 https://raw.githubusercontent.com/najafian-lab/fpw-dl-v1/main/model/weights.h5
+uv run python src/train.py                # saves outputs/model.pt
+uv run python src/predict.py --model outputs/model.pt --out-dir outputs/test   # scores it on the 3 test images
 ```
 
-Merge with a merge commit, not squash, and keep `membrane-seg` afterwards.
+To use your new model, add `--model outputs/model.pt` to `run.py`.
 
-Code practices and dataset pitfalls are in [CLAUDE.md](CLAUDE.md).
+## Data
 
-Global kickoff - https://www.youtube.com/live/7uA6rCvJR_M
+[Lung electron micrographs from the challenge](https://nomad.physik.hu-berlin.de/projects/NE1mfyAZTMGXYMzBg_bhCQ) by Sara Timm (Charité) and Christoph Koch (Humboldt University of Berlin), CC BY 4.0. The images in `examples/`, `images/` and `results/` come from it. Those in `images/` and `results/` were changed by adding our results.
+
+## Contributors
+
+| | Part |
+|---|---|
+| **Dharunkumar Senthilkumar** ([@Dharun235](https://github.com/Dharun235)) | Finding the membrane: detection and segmentation |
+| **Karol Murgrabia** ([@karolus876](https://github.com/karolus876)) | Thickness |
+| **Vismayashhree (Dr Dhanashree)** ([@VismayaShhree](https://github.com/VismayaShhree)) | Gaps, irregularities and patterns, and expert checks ([labels/](labels)) |
+
+## Credits
+
+- **Model:** [FPW-DL](https://github.com/najafian-lab/fpw-dl-v1) network and kidney weights, Najafian Lab, MIT.
+- **Training code:** partly adapted from [MembraneAI](https://github.com/roanenicki/membraneai-mic-hackathon3), roanenicki, MIT. See [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
+- **Literature search:** [Valency](https://valency.io). Our searches found basement membrane methods for kidney but none for lung, so we started from a kidney network. They also pointed to ideas for SBF-SEM, such as [shape-based training](https://arxiv.org/abs/2510.27646) and [making TEM images look like SEM](https://arxiv.org/abs/2412.02858).
+- **Code** was written with Claude Code. Expert labels and biological judgements were made by the microscopist on our team.

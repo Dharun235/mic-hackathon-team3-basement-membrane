@@ -13,7 +13,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-KIDNEY_DIR = Path(__file__).resolve().parents[1] / "data" / "kidney"
+KIDNEY_DIR = Path(__file__).resolve().parents[1] / "models" / "kidney"
 # Mean and standard deviation of the kidney training images, from model/dataprops.json.
 MEAN, STD = 115.83621215820312, 42.81252670288086
 

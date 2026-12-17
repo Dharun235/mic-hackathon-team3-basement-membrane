@@ -9,7 +9,7 @@ Proof of concept for the ML in Microscopy Hackathon 2026, Team 3: segment baseme
 - Run `git pull` on `membrane-seg` before working and before pushing, because the whole team shares it. Never force-push it.
 - Merge PRs with a merge commit, not squash, and never delete `membrane-seg`. Squashing makes the two branches diverge.
 - Keep commits small and on one topic. Commit messages are imperative and say why when it isn't obvious.
-- Never commit data, model weights, generated outputs or secrets. `data/` and `outputs/` are gitignored.
+- Never commit secrets, the full dataset or scratch outputs. `data/` and `outputs/` are gitignored. The final model (`models/`), two example images (`examples/`) and the final results (`results/`) are committed on purpose.
 - Clear notebook outputs before committing.
 
 ## Dataset facts

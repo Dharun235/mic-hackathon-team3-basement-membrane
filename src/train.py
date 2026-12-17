@@ -2,8 +2,6 @@
 
 python src/train.py  saves outputs/model.pt
 
-With --reviewed-masks, the model marks that a microscopist judged on REVIEWED are added to the training data.
-
 The tile sampling and training loop are adapted from
 https://github.com/roanenicki/membraneai-mic-hackathon3 (MIT, Copyright (c) 2026 roanenicki)
 """
@@ -19,13 +17,10 @@ from torch.utils.data import DataLoader, Dataset
 from data import RAW_DIR, clean_paths, load_image, load_mask, mask_paths, rescale
 from kidney_net import KIDNEY_DIR, KidneyNet, normalize
 from losses import membrane_loss
-from review import IGNORE, review_labels
 
 # 05, 11 and 17 show the same tissue, so they stay on the same side of the split.
 TRAIN = [f"Os80_IIb_{n}" for n in ("05", "11", "17", "26", "28", "39")]
 TEST = [f"Os80_IIb_{n}" for n in ("38", "44", "46")]
-# None of these shows the same tissue as a test image. Many of the other reviewed images do.
-REVIEWED = [f"Os80_IIb_{n}" for n in ("24", "25", "42")]
 PIXEL_SIZE_NM = 8.0  # every image is resampled to this
 COARSEST_NM = 26.0  # the most zoomed-out image in the dataset
 TILE_PX = 512
@@ -37,12 +32,10 @@ MODEL_PATH = Path(__file__).resolve().parents[1] / "outputs" / "model.pt"
 
 
 class Tiles(Dataset):
-    """Random augmented tiles. 70% of them are placed on membrane, or on any judged mark of a reviewed image."""
+    """Random augmented tiles. 70% of them are placed on membrane."""
 
     def __init__(self, pairs: list[tuple[np.ndarray, np.ndarray]], length: int):
-        self.items = [
-            (image, label, np.argwhere(label != IGNORE if (label == IGNORE).any() else label)) for image, label in pairs
-        ]
+        self.items = [(image, mask, np.argwhere(mask)) for image, mask in pairs]
         self.length = length
         self.rng = np.random.default_rng(SEED)
 
@@ -91,21 +84,11 @@ def load_pair(image_path: Path, mask_path: Path) -> tuple[np.ndarray, np.ndarray
     return normalize(rescale(image, factor)), rescale(load_mask(mask_path), factor)
 
 
-def load_reviewed(image_path: Path, masks_dir: Path) -> tuple[np.ndarray, np.ndarray]:
-    """Return the normalised image and the labels from its review, both at PIXEL_SIZE_NM."""
-    image, pixel_size_nm = load_image(image_path)
-    labels = review_labels(np.load(masks_dir / f"{image_path.stem}.npy"), image_path.stem)
-    factor = pixel_size_nm / PIXEL_SIZE_NM
-    small = np.where(rescale(labels != IGNORE, factor), rescale(labels == 1, factor), IGNORE)
-    return normalize(rescale(image, factor)), small.astype(np.uint8)
-
-
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--raw-dir", type=Path, default=RAW_DIR)
     parser.add_argument("--kidney-dir", type=Path, default=KIDNEY_DIR)
     parser.add_argument("--model", type=Path, default=MODEL_PATH, help="where to save the trained model")
-    parser.add_argument("--reviewed-masks", type=Path, help="folder with the reviewed model masks")
     parser.add_argument("--epochs", type=int, default=40)
     parser.add_argument("--steps", type=int, default=100, help="per epoch")
     args = parser.parse_args()
@@ -113,8 +96,6 @@ def main() -> None:
     images, masks = clean_paths("TEM", args.raw_dir), mask_paths("TEM", args.raw_dir)
     assert set(masks) == {*TRAIN, *TEST}
     pairs = [load_pair(images[name], masks[name]) for name in TRAIN]
-    if args.reviewed_masks:
-        pairs += [load_reviewed(images[name], args.reviewed_masks) for name in REVIEWED]
 
     torch.manual_seed(SEED)
     model = KidneyNet(args.kidney_dir)
