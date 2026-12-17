@@ -4,7 +4,7 @@ Give it an electron micrograph of lung tissue. It finds the basement membrane, t
 
 ![From image to measurements](images/pipeline.gif)
 
-**Team 3, Challenge 1.11, ML for Microscopy Hackathon 2026**
+**Team Sorby.exe (Team 3), Challenge 1.11, ML for Microscopy Hackathon 2026**
 
 | Summary (PDF) | Video |
 |---|---|

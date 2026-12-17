@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Proof of concept for the ML in Microscopy Hackathon 2026, Team 3: segment basement membranes in lung electron micrographs, then quantify thickness, continuity, interruptions and irregularities. See [README.md](README.md) for setup.
+Proof of concept for the ML in Microscopy Hackathon 2026, Team Sorby.exe (Team 3): segment basement membranes in lung electron micrographs, then quantify thickness, continuity, interruptions and irregularities. See [README.md](README.md) for setup.
 
 ## Git workflow
 
